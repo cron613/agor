@@ -1,0 +1,311 @@
+package compiler
+
+import (
+	"math"
+
+	"agor/internal/bytecode"
+)
+
+// optimizeChunk applies constant folding to chunk.Code, then recurses into
+// every function constant's own chunk (a compiled program's function
+// bodies live as *bytecode.FunctionProto entries in the top-level chunk's
+// constant pool, never nested more than one level since Agor disallows
+// nested func declarations).
+//
+// This is deliberately the only optimization done here: it's provably
+// safe (each fold reproduces exactly what the same expression would
+// compute at runtime, error cases included — see foldBinary/foldCompare)
+// and it doesn't touch control flow, so no jump target anywhere in the
+// chunk needs to change. A folded window is replaced with the folded
+// CONST/TRUE/FALSE plus OpNop padding rather than having its instructions
+// removed, specifically so every absolute jump index elsewhere in the
+// chunk stays valid without a repatching pass.
+func optimizeChunk(c *bytecode.Chunk) {
+	// A nested constant expression like `(1 + 2) * (3 + 4)` needs more than
+	// one pass: the first pass folds each `+` into a CONST followed by
+	// OpNop padding, and only *then* are the two folded CONSTs adjacent
+	// enough (with NOPs skipped, see nextReal) for the second pass to fold
+	// the `*` too. Loop until a pass folds nothing further; each pass only
+	// shrinks the live instruction count or leaves it the same, so this
+	// always terminates.
+	for foldConstants(c) {
+	}
+	for _, k := range c.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok {
+			optimizeChunk(proto.Chunk)
+		}
+	}
+}
+
+// nextReal returns the index of the next non-OpNop instruction at or after
+// i, or -1 if there isn't one.
+func nextReal(code []bytecode.Instruction, i int) int {
+	for i < len(code) {
+		if code[i].Op != bytecode.OpNop {
+			return i
+		}
+		i++
+	}
+	return -1
+}
+
+func foldConstants(c *bytecode.Chunk) bool {
+	code := c.Code
+	changed := false
+	for i := 0; i < len(code); i++ {
+		if code[i].Op != bytecode.OpConst {
+			if code[i].Op == bytecode.OpTrue || code[i].Op == bytecode.OpFalse {
+				// TRUE/FALSE, NOT (NOT's operand skips NOPs the same as
+				// the CONST cases below, for the same nested-fold reason)
+				if j := nextReal(code, i+1); j >= 0 && code[j].Op == bytecode.OpNot {
+					replaceWithBool(code, i, j, code[i].Op == bytecode.OpFalse)
+					changed = true
+				}
+			}
+			continue
+		}
+
+		j := nextReal(code, i+1)
+		if j < 0 {
+			continue
+		}
+		if code[j].Op == bytecode.OpConst {
+			k := nextReal(code, j+1)
+			if k < 0 {
+				continue
+			}
+			a := c.Constants[code[i].A]
+			b := c.Constants[code[j].A]
+			if folded, ok := foldBinary(code[k].Op, a, b); ok {
+				replaceWithConst(c, code, i, k, folded)
+				changed = true
+				continue
+			}
+			if result, ok := foldCompare(code[k].Op, a, b); ok {
+				replaceWithBool(code, i, k, result)
+				changed = true
+				continue
+			}
+		} else if code[j].Op == bytecode.OpNeg {
+			if negated, ok := foldNeg(c.Constants[code[i].A]); ok {
+				idx := c.AddConstant(negated)
+				code[i] = bytecode.Instruction{Op: bytecode.OpConst, A: idx, Line: code[i].Line}
+				code[j] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[j].Line}
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+// replaceWithConst overwrites code[first..last] (inclusive; last may be
+// well past first+2 if earlier folds left OpNop gaps in between — see
+// nextReal) with a single CONST for folded at first, OpNop for the rest.
+func replaceWithConst(c *bytecode.Chunk, code []bytecode.Instruction, first, last int, folded any) {
+	idx := c.AddConstant(folded)
+	code[first] = bytecode.Instruction{Op: bytecode.OpConst, A: idx, Line: code[first].Line}
+	for p := first + 1; p <= last; p++ {
+		code[p] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[p].Line}
+	}
+}
+
+// replaceWithBool overwrites code[first..last] (inclusive, same OpNop-gap
+// note as replaceWithConst) with TRUE/FALSE at first, OpNop for the rest.
+func replaceWithBool(code []bytecode.Instruction, first, last int, v bool) {
+	op := bytecode.OpFalse
+	if v {
+		op = bytecode.OpTrue
+	}
+	code[first] = bytecode.Instruction{Op: op, Line: code[first].Line}
+	for p := first + 1; p <= last; p++ {
+		code[p] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[p].Line}
+	}
+}
+
+func foldBinary(op bytecode.Op, a, b any) (any, bool) {
+	switch op {
+	case bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod:
+	default:
+		return nil, false
+	}
+
+	if op == bytecode.OpAdd {
+		if as, ok := a.(string); ok {
+			if bs, ok := b.(string); ok {
+				return as + bs, true
+			}
+			return nil, false
+		}
+	}
+
+	if ai, ok := a.(int64); ok {
+		if bi, ok := b.(int64); ok {
+			return foldIntArith(op, ai, bi)
+		}
+	}
+
+	af, aok := asFloatConst(a)
+	bf, bok := asFloatConst(b)
+	if aok && bok {
+		switch op {
+		case bytecode.OpAdd:
+			return af + bf, true
+		case bytecode.OpSub:
+			return af - bf, true
+		case bytecode.OpMul:
+			return af * bf, true
+		case bytecode.OpDiv:
+			if bf == 0 {
+				return nil, false // let the runtime error, same as it would today
+			}
+			return af / bf, true
+		case bytecode.OpMod:
+			if bf == 0 {
+				return nil, false
+			}
+			return af - bf*float64(int64(af/bf)), true
+		}
+	}
+	return nil, false
+}
+
+// foldIntArith mirrors internal/vm's intArith exactly (overflow checks
+// included) so a folded expression can never behave differently from the
+// same expression evaluated at runtime. An operation that would fail at
+// runtime (overflow, division/modulo by zero) is simply left unfolded, so
+// it still fails there, with the same error and line number as before.
+func foldIntArith(op bytecode.Op, ai, bi int64) (any, bool) {
+	switch op {
+	case bytecode.OpAdd:
+		r := ai + bi
+		if ((ai ^ r) & (bi ^ r)) < 0 {
+			return nil, false
+		}
+		return r, true
+	case bytecode.OpSub:
+		r := ai - bi
+		if ((ai ^ bi) & (ai ^ r)) < 0 {
+			return nil, false
+		}
+		return r, true
+	case bytecode.OpMul:
+		r := ai * bi
+		if ai != 0 && bi != 0 && (r/bi != ai || (ai == -1 && bi == math.MinInt64)) {
+			return nil, false
+		}
+		return r, true
+	case bytecode.OpDiv:
+		if bi == 0 {
+			return nil, false
+		}
+		if ai == math.MinInt64 && bi == -1 {
+			return nil, false
+		}
+		if ai%bi == 0 {
+			return ai / bi, true
+		}
+		return float64(ai) / float64(bi), true
+	case bytecode.OpMod:
+		if bi == 0 {
+			return nil, false
+		}
+		return ai % bi, true
+	}
+	return nil, false
+}
+
+func asFloatConst(v any) (float64, bool) {
+	switch x := v.(type) {
+	case int64:
+		return float64(x), true
+	case float64:
+		return x, true
+	}
+	return 0, false
+}
+
+func foldCompare(op bytecode.Op, a, b any) (bool, bool) {
+	switch op {
+	case bytecode.OpEq:
+		return constEqual(a, b), true
+	case bytecode.OpNeq:
+		return !constEqual(a, b), true
+	case bytecode.OpLt, bytecode.OpGt, bytecode.OpLe, bytecode.OpGe:
+		if af, aok := asFloatConst(a); aok {
+			if bf, bok := asFloatConst(b); bok {
+				return compareFloat(op, af, bf), true
+			}
+		}
+		if as, ok := a.(string); ok {
+			if bs, ok := b.(string); ok {
+				return compareString(op, as, bs), true
+			}
+		}
+	}
+	return false, false
+}
+
+func compareFloat(op bytecode.Op, af, bf float64) bool {
+	switch op {
+	case bytecode.OpLt:
+		return af < bf
+	case bytecode.OpGt:
+		return af > bf
+	case bytecode.OpLe:
+		return af <= bf
+	default: // OpGe
+		return af >= bf
+	}
+}
+
+func compareString(op bytecode.Op, as, bs string) bool {
+	switch op {
+	case bytecode.OpLt:
+		return as < bs
+	case bytecode.OpGt:
+		return as > bs
+	case bytecode.OpLe:
+		return as <= bs
+	default: // OpGe
+		return as >= bs
+	}
+}
+
+func constEqual(a, b any) bool {
+	switch x := a.(type) {
+	case int64:
+		switch y := b.(type) {
+		case int64:
+			return x == y
+		case float64:
+			return float64(x) == y
+		}
+		return false
+	case float64:
+		switch y := b.(type) {
+		case int64:
+			return x == float64(y)
+		case float64:
+			return x == y
+		}
+		return false
+	default:
+		return a == b
+	}
+}
+
+// foldNeg mirrors the VM's OpNeg exactly. The most-negative integer cannot
+// be negated as an int64, so it is intentionally left for the runtime to
+// report its ordinary integer-overflow error.
+func foldNeg(a any) (any, bool) {
+	switch x := a.(type) {
+	case int64:
+		if x == math.MinInt64 {
+			return nil, false
+		}
+		return -x, true
+	case float64:
+		return -x, true
+	}
+	return nil, false
+}

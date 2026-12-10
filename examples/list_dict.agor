@@ -1,0 +1,18 @@
+nums = [1, 2, 3]
+nums.push(4)
+print(nums)
+print(len(nums))
+
+total = 0
+for n in nums:
+    total = total + n
+print("total:", total)
+
+info = {"name": "Agor", "year": 2026}
+info.set("lang", true)
+print(info["name"], info.get("year"), info.get("missing", "n/a"))
+for key in info.keys():
+    print(key, "=", info[key])
+
+last = nums.pop()
+print("popped:", last, "remaining:", nums)

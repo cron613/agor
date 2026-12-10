@@ -1,0 +1,12 @@
+# 성능 비교용: 재귀 피보나치. bench/fib_bench.py 와 동일한 계산을 한다.
+func fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+N = 40
+start = clock()
+result = fib(N)
+elapsed = clock() - start
+print("fib(" + str(N) + ") =", result)
+print("elapsed:", elapsed, "sec")
