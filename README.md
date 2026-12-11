@@ -2,7 +2,7 @@
 
 ![Agor animated flight computation console](docs/agor-cockpit.svg)
 
-[Web dashboard source](dashboard/) · [Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
+[Flight website source](docs/index.html) · [Download source ZIP](https://github.com/cron613/agor/archive/refs/heads/master.zip) · [Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
 
 ![Go CI](https://github.com/cron613/agor/actions/workflows/go-ci.yml/badge.svg)
 
