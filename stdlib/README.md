@@ -54,7 +54,7 @@ At most 1,024 unfinished tasks may exist in one program. Shared collection opera
 
 ## Modules
 
-The runtime currently exposes three module-like dictionaries through attribute access:
+The runtime currently exposes seven module-like dictionaries through attribute access:
 
 ### `math`
 
@@ -86,6 +86,50 @@ record = {"name": "Agor", "version": 1, "active": true}
 text = json.dumps(record)
 restored = json.loads(text)
 print(restored["name"], restored["version"])
+```
+
+### `os`
+
+Portable, read-only environment helpers:
+
+- `os.getcwd()`: current working directory.
+- `os.getenv(name[, default])`: environment variable or a fallback string.
+- `os.listdir([path])`: directory entry names as a list.
+- `os.exists(path)`, `os.isfile(path)`, `os.isdir(path)`: filesystem predicates.
+
+This initial API deliberately excludes destructive filesystem operations. Programs can inspect paths and environment state without receiving a general-purpose delete or overwrite primitive.
+
+### `pathlib`
+
+Path helpers operate on strings and return normalized path strings:
+
+- `pathlib.Path(path)`, `pathlib.name(path)`, `pathlib.parent(path)`
+- `pathlib.suffix(path)`, `pathlib.stem(path)`
+- `pathlib.join(path, ...)`
+- `pathlib.exists(path)`, `pathlib.is_file(path)`, `pathlib.is_dir(path)`
+
+This is a lightweight path API, not yet Python's object-oriented `Path` type. In particular, returned paths do not currently expose methods or operator overloading.
+
+### `sys`
+
+Read-only runtime information: `sys.platform`, `sys.implementation`, `sys.version`, `sys.maxint`, and `sys.argv`.
+
+The initial `argv` list is empty because the CLI does not yet pass script arguments into the VM.
+
+### `datetime`
+
+- `datetime.now()`: local date/time fields as a dictionary, including `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, `unix`, and RFC 3339 `iso`.
+- `datetime.today()`: local date fields and ISO date string.
+- `datetime.from_timestamp(seconds)`: local date/time fields for a Unix timestamp.
+
+Example:
+
+```agor
+today = datetime.today()
+print(today["iso"])
+print(datetime.now()["hour"])
+print(pathlib.name(pathlib.Path("src/main.go")))
+print(os.getenv("HOME", "unknown"))
 ```
 
 ### `statistics`
