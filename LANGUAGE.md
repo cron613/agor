@@ -285,7 +285,7 @@ print(sum(wait_all(tasks)))
 
 ## Standard-library modules
 
-Agor currently exposes the `math`, `statistics`, `json`, `os`, `pathlib`, `sys`, `datetime`, `re`, and `collections` standard-library modules as runtime globals. They are accessed with attributes:
+Agor currently exposes the `math`, `statistics`, `json`, `os`, `pathlib`, `sys`, `datetime`, `re`, `collections`, `string`, and `itertools` standard-library modules as runtime globals. They are accessed with attributes:
 
 ```agor
 print(math.sqrt(81))
