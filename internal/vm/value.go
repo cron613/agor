@@ -112,6 +112,7 @@ type Function struct {
 type Builtin struct {
 	Name string
 	Fn   func(args []any) (any, error)
+ ContextFn func(*VM, []any)(any,error)
 }
 
 type RangeVal struct {

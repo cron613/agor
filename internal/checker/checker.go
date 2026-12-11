@@ -52,6 +52,7 @@ func (i *Issue) Error() string {
 var builtinArity = map[string][2]int{
 	"print":       {0, -1},
 	"len":         {1, 1},
+ "burnout": {0,1},
 	"range":       {1, 3},
 	"random":      {1, 2},
 	"input":       {0, 1},

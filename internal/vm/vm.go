@@ -63,6 +63,7 @@ type VM struct {
 	// for running untrusted or sandboxed Agor code under a hard execution
 	// budget instead of letting it loop forever. Zero means unlimited.
 	MaxSteps int64
+ burnoutRemaining int64
 
 	globals     []any
 	globalTypes map[int32]string
@@ -101,7 +102,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins:         map[string]any{},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -189,7 +190,8 @@ func (vm *VM) growGlobals(names []string) {
 // what lets the REPL keep earlier definitions alive between inputs; the
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
-	vm.growGlobals(chunk.Globals)
+	vm.burnoutRemaining=0
+ vm.growGlobals(chunk.Globals)
 	if vm.globalTypes==nil {vm.globalTypes=make(map[int32]string)}
 	vm.frames = append(vm.frames[:0], frame{chunk: chunk})
 	vm.stack = vm.stack[:0]
@@ -231,7 +233,9 @@ func (vm *VM) loop() error {
 			vm.frames = vm.frames[:len(vm.frames)-1]
 			continue
 		}
-		instr := f.chunk.Code[f.ip]
+		if vm.burnoutRemaining < 0 {return &RuntimeError{Line:vm.currentLine(),Msg:"BurnoutError: execution budget exhausted"}}
+ if vm.burnoutRemaining > 0 {vm.burnoutRemaining--;if vm.burnoutRemaining==0{vm.burnoutRemaining=-1}}
+ instr := f.chunk.Code[f.ip]
 		f.ip++
 
 		switch instr.Op {
@@ -521,7 +525,8 @@ func (vm *VM) doCall(argc int, instr bytecode.Instruction) error {
 		// Builtins run synchronously and don't retain args past the call,
 		// so it's safe to hand them a view into vm.stack instead of copying.
 		args := vm.stack[argsStart:len(vm.stack):len(vm.stack)]
-		res, err := fn.Fn(args)
+		var res any;var err error
+ if fn.ContextFn!=nil {res,err=fn.ContextFn(vm,args)}else{res,err=fn.Fn(args)}
 		vm.stack = vm.stack[:calleeIdx]
 		if err != nil {
 			return vm.rtErr(instr, err.Error())
@@ -697,3 +702,11 @@ func storeTyped(types map[int32]string, slot int32, declaration string, value an
 }
 
 func integerBounds(t string)(int64,int64,bool){switch t{case "i8":return -128,127,true;case "i16":return -32768,32767,true;case "i32":return -2147483648,2147483647,true;case "i64":return -1<<63,1<<63-1,true;case "u8":return 0,255,true;case "u16":return 0,65535,true;case "u32":return 0,4294967295,true};return 0,0,false}
+
+func burnoutBuiltin(vm *VM,args []any)(any,error){
+ if len(args)==0 {if vm.burnoutRemaining<0{return int64(0),nil};return vm.burnoutRemaining,nil}
+ if len(args)!=1{return nil,fmt.Errorf("burnout expects zero or one argument")}
+ n,ok:=args[0].(int64);if !ok||n<0{return nil,fmt.Errorf("burnout budget must be a nonnegative integer")}
+ vm.burnoutRemaining=n
+ return nil,nil
+}
