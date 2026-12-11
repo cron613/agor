@@ -285,12 +285,14 @@ print(sum(wait_all(tasks)))
 
 ## Standard-library modules
 
-Agor currently exposes the `math`, `statistics`, and `json` standard-library modules as runtime globals. They are accessed with attributes:
+Agor currently exposes the `math`, `statistics`, `json`, `os`, `pathlib`, `sys`, and `datetime` standard-library modules as runtime globals. They are accessed with attributes:
 
 ```agor
 print(math.sqrt(81))
 print(math.pi)
 print(statistics.mean([10, 20, 30]))
+print(pathlib.name(pathlib.Path("src/main.go")))
+print(datetime.today()["iso"])
 ```
 
 The module API is documented in [stdlib/README.md](stdlib/README.md). These are runtime-provided module values, not source files loaded with `import`. General-purpose source module imports are not implemented yet.
