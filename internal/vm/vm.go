@@ -113,7 +113,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -728,21 +728,81 @@ func burnoutBuiltin(vm *VM,args []any)(any,error){
  return nil,nil
 }
 
-func miaBuiltin(vm *VM,args []any)(any,error){
- if len(args)!=2{return nil,fmt.Errorf("mia expects a zero-argument function and fallback")}
- fn,ok:=args[0].(*Function);if !ok||len(fn.Proto.Params)!=0{return nil,fmt.Errorf("mia requires a zero-argument function")}
- fallback:=args[1]
- depth,localBase,stackBase:=len(vm.frames),len(vm.locals),len(vm.stack)
- vm.push(fn)
- err:=vm.doCall(0,bytecode.Instruction{})
- if err==nil{err=vm.loopUntil(depth)}
- if err!=nil{
- vm.frames=vm.frames[:depth];vm.locals=vm.locals[:localBase];vm.stack=vm.stack[:stackBase]
- if r,ok:=err.(*RuntimeError);ok && r.Kind==ErrorRuntime{return fallback,nil}
- return nil,err
+func protectedCall(vm *VM, value any) (any, error) {
+ fn, ok := value.(*Function)
+ if !ok || len(fn.Proto.Params) != 0 {
+  return nil, fmt.Errorf("protected call requires a zero-argument function")
  }
- if len(vm.stack)!=stackBase+1{return nil,fmt.Errorf("invalid protected call stack")}
- return vm.pop(),nil
+ depth, localBase, stackBase := len(vm.frames), len(vm.locals), len(vm.stack)
+ vm.push(fn)
+ err := vm.doCall(0, bytecode.Instruction{})
+ if err == nil { err = vm.loopUntil(depth) }
+ if err != nil {
+  clear(vm.frames[depth:])
+  clear(vm.locals[localBase:])
+  clear(vm.stack[stackBase:])
+  vm.frames = vm.frames[:depth]
+  vm.locals = vm.locals[:localBase]
+  vm.stack = vm.stack[:stackBase]
+  return nil, err
+ }
+ if len(vm.stack) != stackBase+1 {
+  return nil, &RuntimeError{Kind: ErrorInternal, Msg: "invalid protected call stack"}
+ }
+ return vm.pop(), nil
+}
+
+func recoverable(err error) (*RuntimeError, bool) {
+ r, ok := err.(*RuntimeError)
+ return r, ok && r.Kind == ErrorRuntime
+}
+
+func miaBuiltin(vm *VM, args []any) (any, error) {
+ if len(args) != 2 { return nil, fmt.Errorf("mia expects a function and fallback") }
+ fn, fallback := args[0], args[1]
+ result, err := protectedCall(vm, fn)
+ if _, ok := recoverable(err); ok { return fallback, nil }
+ return result, err
+}
+
+func miaInspect(vm *VM, args []any) (any, error) {
+ if len(args) != 1 { return nil, fmt.Errorf("mia_inspect expects one function") }
+ value, err := protectedCall(vm, args[0])
+ d := NewDict()
+ d.Set("ok", err == nil)
+ d.Set("value", value)
+ d.Set("error", nil)
+ d.Set("line", nil)
+ if err != nil {
+  r, ok := recoverable(err)
+  if !ok { return nil, err }
+  d.Set("error", r.Msg)
+  d.Set("line", int64(r.Line))
+ }
+ return d, nil
+}
+
+func miaLazy(vm *VM, args []any) (any, error) {
+ if len(args) != 2 { return nil, fmt.Errorf("mia_lazy expects two functions") }
+ fn, fallback := args[0], args[1]
+ f, ok := fallback.(*Function)
+ if !ok || len(f.Proto.Params) != 0 { return nil, fmt.Errorf("fallback must be a zero-argument function") }
+ value, err := protectedCall(vm, fn)
+ if _, ok := recoverable(err); ok { return protectedCall(vm, fallback) }
+ return value, err
+}
+
+func burnoutStatus(vm *VM, args []any) (any, error) {
+ if len(args) != 0 { return nil, fmt.Errorf("burnout_status expects no arguments") }
+ n := vm.burnoutRemaining.Load()
+ d := NewDict()
+ d.Set("limited", n != 0)
+ d.Set("exhausted", n < 0)
+ if n < 0 { n = 0 }
+ d.Set("remaining", n)
+ d.Set("host_limit", vm.MaxSteps)
+ d.Set("host_steps", vm.steps.Load())
+ return d, nil
 }
 
 func consumeBudget(b *atomic.Int64) bool {
