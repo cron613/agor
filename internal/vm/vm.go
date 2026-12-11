@@ -64,6 +64,7 @@ type VM struct {
 	// budget instead of letting it loop forever. Zero means unlimited.
 	MaxSteps int64
  burnoutRemaining int64
+ steps int64
 
 	globals     []any
 	globalTypes map[int32]string
@@ -102,7 +103,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -191,6 +192,7 @@ func (vm *VM) growGlobals(names []string) {
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
 	vm.burnoutRemaining=0
+ vm.steps=0
  vm.growGlobals(chunk.Globals)
 	if vm.globalTypes==nil {vm.globalTypes=make(map[int32]string)}
 	vm.frames = append(vm.frames[:0], frame{chunk: chunk})
@@ -218,11 +220,13 @@ func (vm *VM) currentLine() int {
 }
 
 func (vm *VM) loop() error {
-	var steps int64
-	for len(vm.frames) > 0 {
+	return vm.loopUntil(0)
+}
+func (vm *VM) loopUntil(depth int) error {
+ for len(vm.frames) > depth {
 		if vm.MaxSteps > 0 {
-			steps++
-			if steps > vm.MaxSteps {
+			vm.steps++
+			if vm.steps > vm.MaxSteps {
 				return &RuntimeError{Line: vm.currentLine(), Msg: "execution step limit exceeded"}
 			}
 		}
@@ -240,6 +244,7 @@ func (vm *VM) loop() error {
 
 		switch instr.Op {
 		case bytecode.OpHalt:
+ if depth>0{return fmt.Errorf("unexpected halt in protected call")}
 			return nil
 
 		case bytecode.OpConst:
@@ -709,4 +714,21 @@ func burnoutBuiltin(vm *VM,args []any)(any,error){
  n,ok:=args[0].(int64);if !ok||n<0{return nil,fmt.Errorf("burnout budget must be a nonnegative integer")}
  vm.burnoutRemaining=n
  return nil,nil
+}
+
+func miaBuiltin(vm *VM,args []any)(any,error){
+ if len(args)!=2{return nil,fmt.Errorf("mia expects a zero-argument function and fallback")}
+ fn,ok:=args[0].(*Function);if !ok||len(fn.Proto.Params)!=0{return nil,fmt.Errorf("mia requires a zero-argument function")}
+ fallback:=args[1]
+ depth,localBase,stackBase:=len(vm.frames),len(vm.locals),len(vm.stack)
+ vm.push(fn)
+ err:=vm.doCall(0,bytecode.Instruction{})
+ if err==nil{err=vm.loopUntil(depth)}
+ if err!=nil{
+ vm.frames=vm.frames[:depth];vm.locals=vm.locals[:localBase];vm.stack=vm.stack[:stackBase]
+ if r,ok:=err.(*RuntimeError);ok && r.Msg!="execution step limit exceeded" && !strings.HasPrefix(r.Msg,"BurnoutError:") && !strings.HasPrefix(r.Msg,"unimplemented opcode") && !strings.HasPrefix(r.Msg,"internal error:"){return fallback,nil}
+ return nil,err
+ }
+ if len(vm.stack)!=stackBase+1{return nil,fmt.Errorf("invalid protected call stack")}
+ return vm.pop(),nil
 }
