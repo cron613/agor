@@ -55,6 +55,8 @@ var builtinArity = map[string][2]int{
  "burnout": {0,1},
  "mia": {2,2},
  "bounded": {3,3},
+ "partial": {1,-1},
+ "compose": {2,2},
  "mia_inspect": {1,1},
  "mia_lazy": {2,2},
  "burnout_status": {0,0},

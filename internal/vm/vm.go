@@ -117,7 +117,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}, "bounded": &Builtin{Name:"bounded",ContextFn:boundedBuiltin}},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}, "bounded": &Builtin{Name:"bounded",ContextFn:boundedBuiltin}, "partial": &Builtin{Name:"partial",ContextFn:partialBuiltin}, "compose": &Builtin{Name:"compose",ContextFn:composeBuiltin}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -749,9 +749,14 @@ func protectedCall(vm *VM, value any) (any, error) {
  if !ok || len(fn.Proto.Params) != 0 {
   return nil, fmt.Errorf("protected call requires a zero-argument function")
  }
+ return invokeCallable(vm,fn,nil)
+}
+
+func invokeCallable(vm *VM, fn any, args []any) (any,error) {
  depth, localBase, stackBase := len(vm.frames), len(vm.locals), len(vm.stack)
  vm.push(fn)
- err := vm.doCall(0, bytecode.Instruction{})
+ for _,a:=range args{vm.push(a)}
+ err := vm.doCall(len(args), bytecode.Instruction{})
  if err == nil { err = vm.loopUntil(depth) }
  if err != nil {
   clear(vm.frames[depth:])
@@ -864,4 +869,25 @@ func validateNoFloat(c *bytecode.Chunk, seen map[*bytecode.Chunk]bool) error {
  }
  }
  return nil
+}
+
+func callable(v any) bool {
+ switch v.(type){case *Function,*Builtin:return true};return false
+}
+func partialBuiltin(_ *VM,args []any)(any,error){
+ if len(args)<1||!callable(args[0]){return nil,fmt.Errorf("partial requires a callable")}
+ fn:=args[0]
+ bound:=append([]any(nil),args[1:]...)
+ return &Builtin{Name:"partial",ContextFn:func(v *VM,rest []any)(any,error){
+  all:=append(append([]any(nil),bound...),rest...)
+  return invokeCallable(v,fn,all)
+ }},nil
+}
+func composeBuiltin(_ *VM,args []any)(any,error){
+ if len(args)!=2||!callable(args[0])||!callable(args[1]){return nil,fmt.Errorf("compose requires two callables")}
+ outer,inner:=args[0],args[1]
+ return &Builtin{Name:"compose",ContextFn:func(v *VM,values []any)(any,error){
+  x,e:=invokeCallable(v,inner,append([]any(nil),values...));if e!=nil{return nil,e}
+  return invokeCallable(v,outer,[]any{x})
+ }},nil
 }
