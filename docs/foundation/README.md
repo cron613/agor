@@ -24,6 +24,10 @@ The founder and current maintainer is cron613. Project stewardship remains with 
 | Project | Focus | Relationship |
 | --- | --- | --- |
 | [Agor](https://github.com/cron613/agor) | Programming language and virtual machine | Maintained within MIA Foundation |
+| [MIA — 嘉夢](https://github.com/cron613/-) | Narrative game | Listed project; see repository credits and license |
+| [Alloy Language](https://github.com/cron613/alloy_language) | Language development project | Listed project |
+
+Only public repositories are listed here. Catalog inclusion does not transfer repository ownership.
 
 The project group currently provides an organizational identity and development stewardship. It does not claim independent financial sponsorship, external grants, employees, charitable status or institutional endorsements.
 
