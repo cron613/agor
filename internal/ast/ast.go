@@ -48,6 +48,8 @@ type FuncDecl struct {
 	// meaningful for functions whose result depends solely on their
 	// arguments — see LANGUAGE.md.
 	Memo bool
+	// AutoReturn makes a proc return the final expression in its body.
+	AutoReturn bool
 }
 
 type ReturnStmt struct {
@@ -177,6 +179,13 @@ type AttrExpr struct {
 // SpawnExpr runs Call concurrently in a new goroutine and evaluates to a
 // `task` value; Call's result (or error) is retrieved later with
 // `task.wait()`.
+// LambdaExpr is an anonymous, single-expression function.
+type LambdaExpr struct {
+	Base
+	Params []string
+	Body Expr
+}
+
 type SpawnExpr struct {
 	Base
 	Call *CallExpr
@@ -196,6 +205,7 @@ func (*CallExpr) exprNode()   {}
 func (*IndexExpr) exprNode()  {}
 func (*AttrExpr) exprNode()   {}
 func (*SpawnExpr) exprNode()  {}
+func (*LambdaExpr) exprNode() {}
 
 // Constructors set the position from a line/col pair for convenience.
 
