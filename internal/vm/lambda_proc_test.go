@@ -70,5 +70,5 @@ func TestNestedLambdaCapturesOuterParametersAndLocals(t *testing.T) {
 combine = build(100)(20)
 print(combine(3))
 `
-	expectOutput(t, src, "123\\n")
+	expectOutput(t, src, "123\n")
 }
