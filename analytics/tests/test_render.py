@@ -5,7 +5,7 @@ from pathlib import Path
 
 from stats.analyze import analyze
 from stats.config import load_config
-from stats.render import render_badge, render_dashboard
+from stats.render import format_bytes, format_int, render_badge, render_dashboard
 from tests.support import TempRepo
 
 CONFIG = Path(__file__).resolve().parents[1] / "languages.json"
@@ -168,6 +168,84 @@ class DashboardSvgTests(unittest.TestCase):
             for selector in (".seg", ".seg-agor", ".row", ".rowbar", ".halo"):
                 self.assertIn(selector, svg.split("prefers-reduced-motion")[1])
 
+    def test_card_has_accent_rail_dot_grid_and_ambient_glow(self):
+        svg = render_dashboard(self.stats, "light")
+        self.assertIn('fill="url(#accent)"', svg)
+        self.assertIn("@keyframes", svg)
+        self.assertIn('<linearGradient id="accent"', svg)
+        self.assertIn('<pattern id="grid-dots"', svg)
+        self.assertIn('<radialGradient id="ambient"', svg)
+        self.assertIn('clip-path="url(#card-clip)"', svg)
+        # The mark and the pills live in pure SVG, never in a raster image.
+        self.assertNotIn("<image", svg)
+
+    def test_header_carries_symbol_and_live_pill(self):
+        svg = render_dashboard(self.stats, "light")
+        self.assertIn('class="pulse"', svg)
+        self.assertIn('class="live-dot"', svg)
+        self.assertIn(">LIVE<", svg)
+        self.assertIn("@keyframes stats-pulse", svg)
+        # The Agor mark is drawn as a monoline A inside the gradient tile.
+        self.assertIn('stroke-linecap="round"', svg)
+        self.assertIn("url(#agor-grad)", svg)
+
+    def test_kpi_chips_summarise_totals_and_composition(self):
+        svg = render_dashboard(self.stats, "light")
+        totals = self.stats["totals"]
+        for label in ("FILES", "CODE LINES", "SIZE", "IMPL · TEST · BENCH"):
+            self.assertIn(">%s<" % label, svg)
+        self.assertIn(format_int(totals["files"]), svg)
+        self.assertIn(format_int(totals["codeLines"]), svg)
+        self.assertIn(format_bytes(totals["bytes"]), svg)
+        categories = totals["byCategory"]
+        for bucket in ("implementation", "test", "benchmark"):
+            lines = (categories.get(bucket) or {}).get("codeLines", 0)
+            if lines:
+                self.assertIn(format_int(lines), svg)
+        self.assertIn("impl ", svg)
+        self.assertIn("test ", svg)
+        self.assertIn("bench ", svg)
+
+    def test_stacked_bar_has_gloss_and_a_shimmer_sweep(self):
+        svg = render_dashboard(self.stats, "light")
+        self.assertIn('fill="url(#gloss)"', svg)
+        self.assertIn('class="shimmer"', svg)
+        self.assertIn("@keyframes stats-shimmer", svg)
+        # The sweep is clipped to the track so it never spills past the bar.
+        bar = svg.split('clip-path="url(#bar-clip)"')[1].split("</g>")[0]
+        self.assertIn('class="shimmer"', bar)
+
+    def test_agor_legend_row_is_tinted(self):
+        svg = render_dashboard(self.stats, "light")
+        self.assertIn('class="row-agor"', svg)
+        self.assertIn(".row-agor{fill:", svg)
+
+    def test_dark_override_paints_every_themed_selector(self):
+        svg = render_dashboard(self.stats, "light")
+        block = svg.split("@media (prefers-color-scheme: dark)")[1]
+        selectors = (
+            ".bg", ".frame", ".card", ".panel", ".dot", ".title", ".sub",
+            ".label", ".pct", ".total", ".note", ".track", ".kpi-label",
+            ".kpi-value", ".kpi-sub", ".divider", ".pill", ".live-text",
+            ".live-dot", ".pulse", ".row-agor", ".amb-1", ".amb-2", ".bar-frame",
+        )
+        for selector in selectors:
+            self.assertTrue(
+                selector + "{" in block or selector + "," in block,
+                "dark override is missing %s" % selector,
+            )
+
+    def test_no_external_resources_are_requested(self):
+        for theme in ("light", "dark"):
+            svg = render_dashboard(self.stats, theme)
+            self.assertNotIn("@import", svg)
+            self.assertNotIn("url(http", svg)
+            self.assertNotIn("fonts.googleapis", svg)
+            self.assertNotIn("<foreignObject", svg)
+        badge = render_badge(self.stats)
+        self.assertNotIn("url(http", badge)
+        self.assertNotIn("@import", badge)
+
     def test_static_artwork_still_readable_without_motion(self):
         # Entrance animations must fall back to the fully drawn artwork.
         svg = render_dashboard(self.stats, "light")
@@ -193,6 +271,15 @@ class BadgeTests(unittest.TestCase):
         ET.fromstring(svg.encode("utf-8"))
         self.assertIn("Agor 0.0%", svg)
         self.assertIn("#7857D6", svg)
+
+    def test_badge_has_icon_sheen_and_clipped_beacon(self):
+        stats = stats_for({"main.agor": "print(1)\n"})
+        svg = render_badge(stats)
+        ET.fromstring(svg.encode("utf-8"))
+        self.assertIn("badge-icon-fill", svg)
+        self.assertIn("badge-sheen", svg)
+        self.assertIn('clip-path="url(#badge-label-clip)"', svg)
+        self.assertIn('class="beacon"', svg)
 
     def test_badge_shimmers_with_pure_css(self):
         stats = stats_for({"main.agor": "print(1)\n"})
