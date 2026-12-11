@@ -254,7 +254,7 @@ var replKeywords = []string{
 }
 
 var replBuiltins = []string{
-	"print", "len", "range", "random", "input", "str", "int", "float", "clock", "clock_start", "clock_stop", "type",
+	"print", "len", "range", "random", "input", "str", "int", "float", "clock", "clock_start", "clock_stop", "type", "math", "statistics",
 }
 
 func replCompleter(gt *bytecode.GlobalTable) func(string) []string {
