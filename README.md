@@ -12,7 +12,7 @@ Python-like syntax · Go runtime · Custom bytecode · Concurrent tasks
 
 **A project of [MIA Foundation](https://cron613.github.io/agor/foundation/).**
 
-Founded and maintained by [cron613](https://github.com/cron613).
+Founded and maintained by [cron613](https://github.com/cron613) · [MIA Foundation on GitHub](https://github.com/Mia-Faundation).
 
 [![Download source](https://img.shields.io/badge/DOWNLOAD-SOURCE_ZIP-16774c?style=for-the-badge)](https://github.com/cron613/agor/archive/refs/heads/master.zip)
 [![Official website](https://img.shields.io/badge/OFFICIAL-WEBSITE-2458a6?style=for-the-badge)](https://cron613.github.io/agor/)

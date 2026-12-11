@@ -29,6 +29,8 @@ The project group currently provides an organizational identity and development 
 
 ## Public resources
 
+- [MIA Foundation GitHub organization](https://github.com/Mia-Faundation)
+
 - [MIA Foundation](https://cron613.github.io/agor/foundation/)
 - [Agor website](https://cron613.github.io/agor/)
 - [Founder / GitHub](https://github.com/cron613)
