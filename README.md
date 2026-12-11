@@ -1,18 +1,32 @@
 <div align="center">
 
-![Agor animated flight computation console](docs/agor-cockpit.svg)
+# AGOR
 
-[Flight website source](docs/index.html) · [Download source ZIP](https://github.com/cron613/agor/archive/refs/heads/master.zip) · [Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
+**A readable programming language. Its own compiler. Its own virtual machine.**
+
+Python-like syntax · Go runtime · Custom bytecode · Concurrent tasks
+
+[![Download source](https://img.shields.io/badge/DOWNLOAD-SOURCE_ZIP-16774c?style=for-the-badge)](https://github.com/cron613/agor/archive/refs/heads/master.zip)
+[![Official website](https://img.shields.io/badge/OFFICIAL-WEBSITE-2458a6?style=for-the-badge)](https://cron613.github.io/agor/)
+[![Releases](https://img.shields.io/badge/RELEASES-GITHUB-444444?style=for-the-badge)](https://github.com/cron613/agor/releases)
+
+[Documentation](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Build instructions](#build-and-run) · [Source code](https://github.com/cron613/agor)
 
 ![Go CI](https://github.com/cron613/agor/actions/workflows/go-ci.yml/badge.svg)
 
 </div>
 
-# Agor
+## Download Agor
 
-**Agor is an independent, Python-like programming language implemented in Go.** Its hand-written lexer and parser produce an AST, which the compiler lowers to custom bytecode for a stack-based virtual machine. A WebAssembly build and TypeScript front end provide a browser playground.
+| Platform | Distribution | Install |
+| --- | --- | --- |
+| Windows | Source ZIP | [Download source](https://github.com/cron613/agor/archive/refs/heads/master.zip) |
+| macOS | Source ZIP | [Download source](https://github.com/cron613/agor/archive/refs/heads/master.zip) |
+| Linux | Source ZIP | [Download source](https://github.com/cron613/agor/archive/refs/heads/master.zip) |
 
-> Design principle: a readable source language, a distinct bytecode format, and a shared execution engine.
+These are source archives, not prebuilt installers. Check [Releases](https://github.com/cron613/agor/releases) for published binaries. The official website link becomes available after GitHub Pages is enabled for `master /docs`.
+
+## Your first program
 
 ```agor
 memo func fib(n):
@@ -24,39 +38,51 @@ tasks = [spawn fib(30), spawn fib(31)]
 print(sum(wait_all(tasks)))
 ```
 
-## Capabilities
+## Build and run
 
-![RUNTIME CONTROL animated instrument panel](docs/console-capabilities.svg)
+Install [Go](https://go.dev/dl/) (version specified in `go.mod`) and extract the source ZIP or clone the repository.
 
-| Subsystem | Capability |
-|:--|:--|
-| Syntax | Indentation-defined blocks, lists, dictionaries and Python-like control flow |
-| Execution | In-memory compilation or serialized `.agorc` bytecode through the same VM |
-| Diagnostics | `agor check` detects undefined names, arity mismatches, misplaced loop control and unreachable statements |
-| Functions | Named `func`, implicit-return `proc`, lexical `lambda` closures |
-| Memoization | Opt-in `memo func` caching |
-| Concurrency | `spawn`, `task.wait()`, `wait_all()` |
-| Interactive shell | REPL history and completion |
-| Browser | WebAssembly VM with TypeScript front end |
+**Windows (PowerShell)**
 
-The default branch is dynamically typed; experimental type-system extensions may exist on development branches.
+```powershell
+go build -o agor.exe ./cmd/agor
+.\agor.exe run examples/fib.agor
+```
 
-## Quick start
+**macOS / Linux**
 
-![BOOT TERMINAL animated instrument panel](docs/console-boot.svg)
+```sh
+go build -o agor ./cmd/agor
+./agor run examples/fib.agor
+```
 
-| Command | Purpose |
-|:--|:--|
-| `go run ./cmd/agor run examples/fib.agor` | Execute source |
-| `go build -o bin/agor ./cmd/agor` | Build CLI |
-| `go run ./cmd/agor check examples/fizzbuzz.agor` | Analyze without executing |
-| `go test ./...` | Run tests |
+## Explore the language
 
-The REPL uses `golang.org/x/term` for raw-terminal input.
+| Feature | Description |
+| --- | --- |
+| Readable syntax | Indentation-based blocks, functions, lists and dictionaries |
+| Compiler | Custom bytecode with `.agorc` output |
+| Runtime | Stack-based VM, shared by CLI and WebAssembly |
+| Concurrency | `spawn`, task handles, and `wait_all()` |
+| Memoization | Explicit `memo func` caching |
+| Diagnostics | Static structural checks with `agor check` |
+| Interactive shell | REPL with history and completion |
 
-## System architecture
+More syntax details are available in the [language reference](LANGUAGE.md). Native functions are documented in the [standard library](stdlib/README.md).
 
-![SIGNAL ROUTING animated instrument panel](docs/console-architecture.svg)
+## Developer resources
+
+[Architecture](CLAUDE.md) · [Examples](examples/) · [Benchmarks](bench/) · [Analytics](analytics/README.md) · [Issues](https://github.com/cron613/agor/issues)
+
+The repository includes a browser playground and an experimental flight-console presentation. After Pages is enabled, visit the [flight experience](https://cron613.github.io/agor/flight-experience.html).
+
+```sh
+go test ./...
+go vet ./...
+```
+
+<details>
+<summary>Compiler architecture and repository layout</summary>
 
 ```mermaid
 flowchart LR
@@ -66,42 +92,17 @@ flowchart LR
     F --> V
 ```
 
-| Path | Contents |
+| Path | Purpose |
 | --- | --- |
-| `cmd/agor/` | CLI entry point: `run`, `build`, `exec`, `check`, `repl` |
-| `internal/lexer`, `internal/parser`, `internal/ast` | Front end |
-| `internal/compiler`, `internal/bytecode` | AST → bytecode, `.agorc` format |
-| `internal/vm` | Stack-based VM, values, builtins integration |
-| `internal/checker` | Static analysis used by `agor check` |
-| `examples/`, `bench/` | Runnable sample programs and benchmarks |
-| `wasm/`, `web/` | WebAssembly entry point and browser playground |
-| `analytics/` | Native language statistics generator (Python, stdlib only) |
-| `docs/` | Generated language statistics SVGs |
+| `cmd/agor/` | Command-line interface |
+| `internal/` | Lexer, parser, checker, compiler, bytecode and VM |
+| `examples/` | Runnable programs |
+| `stdlib/` | Built-in API reference and examples |
+| `wasm/`, `web/` | Browser runtime and frontend |
+| `docs/` | Official website source |
+| `analytics/` | Repository language statistics |
 
-## Standard library
-
-![LIBRARY BUS animated instrument panel](docs/console-library.svg)
-
-The current built-in API is documented in [stdlib/README.md](stdlib/README.md), with runnable examples in [stdlib/examples/](stdlib/examples/). Agor 0.x exposes these functions globally; it does not yet support source-level `import` or independently installable library packages.
-
-## Documentation
-
-![ARCHIVE ACCESS animated instrument panel](docs/console-archive.svg)
-
-- [`LANGUAGE.md`](LANGUAGE.md) — the language reference: lexical structure,
-  values, scoping, operators, control flow, functions, memoization,
-  concurrency, builtins, and what Agor deliberately does not have.
-- [`CLAUDE.md`](CLAUDE.md) — architecture notes for contributors: pipeline,
-  VM design, concurrency, memoization, and the REPL line editor.
-- [`analytics/README.md`](analytics/README.md) — how the native language
-  statistics are measured and how to add a language.
-
-Agor is not a language GitHub Linguist knows, so the repository measures its own
-source distribution from the files Git tracks and renders it as SVG. The numbers
-below are generated — see [`analytics/generate.py`](analytics/generate.py) and
-the workflow in [`.github/workflows/language-stats.yml`](.github/workflows/language-stats.yml).
-
-![Telemetry receiver](docs/console-telemetry.svg)
+</details>
 
 <!-- LANG_STATS_START -->
 ## Language Statistics
