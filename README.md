@@ -1,8 +1,12 @@
 <div align="center">
 
+[![Agor — Where thought becomes execution](docs/agor-brand.svg)](https://cron613.github.io/agor/)
+
 # AGOR
 
-**A readable programming language. Its own compiler. Its own virtual machine.**
+**Where thought becomes execution.**
+
+A readable programming language. Its own compiler. Its own virtual machine.
 
 Python-like syntax · Go runtime · Custom bytecode · Concurrent tasks
 
