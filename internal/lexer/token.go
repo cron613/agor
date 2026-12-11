@@ -161,6 +161,16 @@ func LookupIdent(ident string) TokenType {
 	return IDENT
 }
 
+// IsKeyword reports whether t is a reserved word.
+func IsKeyword(t TokenType) bool {
+	for _, tok := range keywords {
+		if tok == t {
+			return true
+		}
+	}
+	return false
+}
+
 // Token is a single lexical token with its source position.
 type Token struct {
 	Type    TokenType

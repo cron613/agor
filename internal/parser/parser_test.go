@@ -135,6 +135,18 @@ xs.push(4)
 	}
 }
 
+func TestParseKeywordAsMemberName(t *testing.T) {
+	prog := mustParse(t, "b = adaptive(1)\nb.static(\"int\")\nb.dynamic()\n")
+	call := prog.Statements[1].(*ast.ExprStmt).X.(*ast.CallExpr)
+	if attr := call.Callee.(*ast.AttrExpr); attr.Name != "static" {
+		t.Fatalf("expected attr static, got %s", attr.Name)
+	}
+	call = prog.Statements[2].(*ast.ExprStmt).X.(*ast.CallExpr)
+	if attr := call.Callee.(*ast.AttrExpr); attr.Name != "dynamic" {
+		t.Fatalf("expected attr dynamic, got %s", attr.Name)
+	}
+}
+
 func TestParseErrorPropagatesPosition(t *testing.T) {
 	_, err := Parse("x = \n")
 	if err == nil {
