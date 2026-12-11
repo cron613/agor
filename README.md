@@ -1,3 +1,13 @@
+<div align="center">
+
+![Agor computation core](docs/agor-core.svg)
+
+[Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
+
+![Go CI](https://github.com/cron613/agor/actions/workflows/go-ci.yml/badge.svg)
+
+</div>
+
 # Agor
 
 Agor is a small, dynamically typed, Python-like programming language implemented
