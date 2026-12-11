@@ -54,7 +54,7 @@ At most 1,024 unfinished tasks may exist in one program. Shared collection opera
 
 ## Modules
 
-The runtime currently exposes seven module-like dictionaries through attribute access:
+The runtime currently exposes nine module-like dictionaries through attribute access:
 
 ### `math`
 
@@ -132,6 +132,34 @@ print(pathlib.name(pathlib.Path("src/main.go")))
 print(os.getenv("HOME", "unknown"))
 ```
 
+### `re`
+
+Regular-expression helpers use Go's RE2 engine:
+
+- `re.search(pattern, text))`: first match anywhere, or `none`; a match is a dictionary with `match`, `start`, and `end`.
+- `re.match(pattern, text)`: match only at the beginning of the string.
+- `re.findall(pattern, text)`: all non-overlapping matches as a list of strings.
+- `re.sub(pattern, replacement, text)`: replace all matches.
+- `re.split(pattern, text)`: split on matches.
+
+RE2 intentionally does not support some Python regular-expression features, including look-around and backreferences. Match offsets are UTF-8 byte offsets.
+
+### `collections`
+
+- `collections.Counter(list)`: returns a dictionary mapping each hashable item to its count.
+- `collections.deque(list)`: returns an independent Agor list snapshot. The list's `push` and `pop` methods provide basic queue/stack operations; efficient left-side deque operations are not implemented yet.
+
+Example:
+
+```agor
+words = ["oak", "pine", "oak"]
+counts = collections.Counter(words)
+print(counts.get("oak"))
+
+match = re.search("[0-9]+", "item-42")
+print(match["match"])
+```
+
 ### `statistics`
 
 Functions: `mean`, `median`, `variance`, `stdev`, `pvariance`, `pstdev`.
@@ -158,6 +186,7 @@ go run ./cmd/agor run stdlib/examples/concurrency.agor
 go run ./cmd/agor run stdlib/examples/math_statistics.agor
 go run ./cmd/agor run stdlib/examples/json.agor
 go run ./cmd/agor run stdlib/examples/environment_datetime.agor
+go run ./cmd/agor run stdlib/examples/regex_collections.agor
 ```
 
 ## Compatibility and guarantees
