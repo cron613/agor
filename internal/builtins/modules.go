@@ -7,12 +7,9 @@ import (
 	"io"
 	"math"
 	"math/big"
-	"math/rand"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	"agor/internal/vm"
 )
@@ -195,63 +192,6 @@ func installModules(v *vm.VM) {
 	})})
 	v.RegisterBuiltin("json", jsonModule)
 
-	randomModule := vm.NewDict()
-	var randomMu sync.Mutex
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	randomFn := func(name string, minArgs, maxArgs int, fn func([]any) (any, error)) {
-		randomModule.Set(name, &vm.Builtin{Name: "random."+name, Fn: arity("random."+name, minArgs, maxArgs, fn)})
-	}
-	randomFn("random", 0, 0, func(args []any) (any, error) {
-		randomMu.Lock(); defer randomMu.Unlock(); return rng.Float64(), nil
-	})
-	randomFn("randint", 2, 2, func(args []any) (any, error) {
-		lo, ok1 := args[0].(int64); hi, ok2 := args[1].(int64)
-		if !ok1 || !ok2 || hi < lo { return nil, fmt.Errorf("random.randint() requires integer bounds with a <= b") }
-		if hi == int64(^uint64(0)>>1) { return nil, fmt.Errorf("random.randint() upper bound is too large") }
-		randomMu.Lock(); defer randomMu.Unlock()
-		return lo + rng.Int63n(hi-lo+1), nil
-	})
-	randomFn("uniform", 2, 2, func(args []any) (any, error) {
-		a, err := numberArg("random.uniform", args[0]); if err != nil { return nil, err }
-		b, err := numberArg("random.uniform", args[1]); if err != nil { return nil, err }
-		randomMu.Lock(); defer randomMu.Unlock()
-		return a + (b-a)*rng.Float64(), nil
-	})
-	randomFn("randrange", 1, 3, func(args []any) (any, error) {
-		toInt := func(v any) (int64, bool) { n, ok := v.(int64); return n, ok }
-		start, stop, step := int64(0), int64(0), int64(1)
-		switch len(args) {
-		case 1: var ok bool; stop, ok = toInt(args[0]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }
-		case 2: var ok bool; start, ok = toInt(args[0]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }; stop, ok = toInt(args[1]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }
-		case 3: var ok bool; start, ok = toInt(args[0]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }; stop, ok = toInt(args[1]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }; step, ok = toInt(args[2]); if !ok { return nil, fmt.Errorf("random.randrange() arguments must be ints") }
-		}
-		if step == 0 { return nil, fmt.Errorf("random.randrange() step must not be zero") }
-		count := new(big.Int)
-		delta := new(big.Int)
-		if step > 0 && start < stop { delta.Sub(big.NewInt(stop), big.NewInt(start)); count.Add(delta, big.NewInt(step-1)); count.Div(count, big.NewInt(step)) }
-		if step < 0 && start > stop { delta.Sub(big.NewInt(start), big.NewInt(stop)); absStep := new(big.Int).Neg(big.NewInt(step)); count.Add(delta, new(big.Int).Sub(absStep, big.NewInt(1))); count.Div(count, absStep) }
-		if count.Sign() <= 0 || !count.IsInt64() { return nil, fmt.Errorf("random.randrange() empty or excessively large range") }
-		randomMu.Lock(); index := rng.Int63n(count.Int64()); randomMu.Unlock()
-		value := new(big.Int).Mul(big.NewInt(index), big.NewInt(step)); value.Add(value, big.NewInt(start))
-		if !value.IsInt64() { return nil, fmt.Errorf("random.randrange() result overflow") }
-		return value.Int64(), nil
-	})
-	randomFn("choice", 1, 1, func(args []any) (any, error) {
-		switch seq := args[0].(type) {
-		case *vm.List:
-			items := seq.Snapshot(); if len(items) == 0 { return nil, fmt.Errorf("random.choice() cannot choose from an empty sequence") }
-			randomMu.Lock(); index := rng.Intn(len(items)); randomMu.Unlock(); return items[index], nil
-		case string:
-			runes := []rune(seq); if len(runes) == 0 { return nil, fmt.Errorf("random.choice() cannot choose from an empty sequence") }
-			randomMu.Lock(); index := rng.Intn(len(runes)); randomMu.Unlock(); return string(runes[index]), nil
-		default: return nil, fmt.Errorf("random.choice() requires a list or string")
-		}
-	})
-	randomFn("seed", 1, 1, func(args []any) (any, error) {
-		seed, ok := args[0].(int64); if !ok { return nil, fmt.Errorf("random.seed() requires an int") }
-		randomMu.Lock(); rng.Seed(seed); randomMu.Unlock(); return nil, nil
-	})
-	v.RegisterBuiltin("random", randomModule)
 }
 
 func arity(name string, minArgs, maxArgs int, fn func([]any) (any, error)) func([]any) (any, error) {
