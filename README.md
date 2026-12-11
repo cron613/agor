@@ -2,7 +2,7 @@
 
 ![Agor computation core](docs/agor-core.svg)
 
-[Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
+[Web dashboard source](dashboard/) · [Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
 
 ![Go CI](https://github.com/cron613/agor/actions/workflows/go-ci.yml/badge.svg)
 
