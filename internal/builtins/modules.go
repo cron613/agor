@@ -27,7 +27,7 @@ func installModules(v *vm.VM) {
 	mathModule := vm.NewDict()
 	constants := map[string]float64{
 		"pi": math.Pi, "e": math.E, "tau": 2 * math.Pi,
-		"inf": math.Inf(1), "nan": math.NaN,
+		"inf": math.Inf(1), "nan": math.NaN(),
 	}
 	for name, value := range constants {
 		mathModule.Set(name, value)
