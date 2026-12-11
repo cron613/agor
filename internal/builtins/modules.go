@@ -316,17 +316,28 @@ func installModules(v *vm.VM) {
 	v.RegisterBuiltin("string", stringModule)
 
 	itertoolsModule := vm.NewDict()
+	const maxMaterialized = 100000
 	sequenceValues := func(name string, value any) ([]any, error) {
 		switch x := value.(type) {
 		case *vm.List:
 			return x.Snapshot(), nil
 		case string:
 			runes := []rune(x); values := make([]any, len(runes)); for i, r := range runes { values[i] = string(r) }; return values, nil
+		case *vm.RangeVal:
+			count := rangeCount(x)
+			if count.Cmp(big.NewInt(maxMaterialized)) > 0 { return nil, fmt.Errorf("itertools.%s() input exceeds %d items", name, maxMaterialized) }
+			values := make([]any, 0, int(count.Int64()))
+			current := big.NewInt(x.Start)
+			for i := int64(0); i < count.Int64(); i++ {
+				if !current.IsInt64() { return nil, fmt.Errorf("itertools.%s() range value overflow", name) }
+				values = append(values, current.Int64())
+				current.Add(current, big.NewInt(x.Step))
+			}
+			return values, nil
 		default:
 			return nil, fmt.Errorf("itertools.%s() argument must be a list or string", name)
 		}
 	}
-	const maxMaterialized = 100000
 	itertoolsModule.Set("chain", &vm.Builtin{Name: "itertools.chain", Fn: func(args []any) (any, error) {
 		result := make([]any, 0)
 		for _, arg := range args {
