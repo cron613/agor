@@ -102,27 +102,27 @@ the workflow in [`.github/workflows/language-stats.yml`](.github/workflows/langu
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/language-stats-dark.svg">
-  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 67.1%, Python 28.4%, Agor 2.2%, HTML 1.0%, TypeScript 1.0%, JavaScript 0.3%, Batchfile 0.0%. 72 files, 9,639 code lines." width="880">
+  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 66.5%, Python 28.1%, Agor 2.2%, HTML 1.5%, TypeScript 1.0%, JavaScript 0.7%, Batchfile 0.0%. 74 files, 9,641 code lines." width="880">
 </picture>
 
 <a href="LANGUAGE.md"><img src="docs/agor-badge.svg" alt="Agor language badge" height="28"></a>
 
 | Language | Files | Code lines | Size | Share |
 | --- | ---: | ---: | ---: | ---: |
-| Go | 35 | 7,060 | 208.7 KB | 67.1% |
-| Python | 15 | 2,104 | 88.2 KB | 28.4% |
+| Go | 35 | 7,060 | 208.7 KB | 66.5% |
+| Python | 15 | 2,104 | 88.2 KB | 28.1% |
 | **Agor** | 18 | 227 | 6.9 KB | 2.2% |
-| HTML | 1 | 123 | 3.1 KB | 1.0% |
+| HTML | 2 | 124 | 4.9 KB | 1.5% |
 | TypeScript | 1 | 93 | 3.1 KB | 1.0% |
-| JavaScript | 1 | 25 | 836 B | 0.3% |
+| JavaScript | 2 | 26 | 2.1 KB | 0.7% |
 | Batchfile | 1 | 7 | 124 B | 0.0% |
-| **Total** | **72** | **9,639** | **311.0 KB** | **100.0%** |
+| **Total** | **74** | **9,641** | **314.0 KB** | **100.0%** |
 
 **Agor:** 227 code lines in 18 files (2.2% of tracked source by bytes) — 191 implementation, 25 test, 11 benchmark.
 
 | Category | Files | Code lines | Share of code |
 | --- | ---: | ---: | ---: |
-| Implementation | 39 | 7,466 | 77.5% |
+| Implementation | 41 | 7,468 | 77.5% |
 | Test | 30 | 2,132 | 22.1% |
 | Benchmark | 3 | 41 | 0.4% |
 

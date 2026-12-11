@@ -3,10 +3,10 @@
   "percentageBasis": "bytes",
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
-    "files": 72,
-    "bytes": 318440,
-    "codeLines": 9639,
-    "totalLines": 10590,
+    "files": 74,
+    "bytes": 321549,
+    "codeLines": 9641,
+    "totalLines": 10592,
     "blankLines": 951,
     "commentLines": 589,
     "languages": 7,
@@ -20,10 +20,10 @@
         "commentLines": 1
       },
       "implementation": {
-        "files": 39,
-        "bytes": 244109,
-        "codeLines": 7466,
-        "totalLines": 8108,
+        "files": 41,
+        "bytes": 247218,
+        "codeLines": 7468,
+        "totalLines": 8110,
         "blankLines": 642,
         "commentLines": 546
       },
@@ -76,7 +76,7 @@
           "commentLines": 30
         }
       },
-      "percentage": 67.1
+      "percentage": 66.5
     },
     {
       "name": "Python",
@@ -116,7 +116,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 28.4
+      "percentage": 28.1
     },
     {
       "name": "Agor",
@@ -165,23 +165,23 @@
         ".html",
         ".htm"
       ],
-      "files": 1,
-      "bytes": 3192,
-      "codeLines": 123,
-      "totalLines": 124,
+      "files": 2,
+      "bytes": 4975,
+      "codeLines": 124,
+      "totalLines": 125,
       "blankLines": 1,
       "commentLines": 0,
       "categories": {
         "implementation": {
-          "files": 1,
-          "bytes": 3192,
-          "codeLines": 123,
-          "totalLines": 124,
+          "files": 2,
+          "bytes": 4975,
+          "codeLines": 124,
+          "totalLines": 125,
           "blankLines": 1,
           "commentLines": 0
         }
       },
-      "percentage": 1.0
+      "percentage": 1.5
     },
     {
       "name": "TypeScript",
@@ -218,13 +218,21 @@
         ".mjs",
         ".cjs"
       ],
-      "files": 1,
-      "bytes": 836,
-      "codeLines": 25,
-      "totalLines": 28,
+      "files": 2,
+      "bytes": 2162,
+      "codeLines": 26,
+      "totalLines": 29,
       "blankLines": 3,
       "commentLines": 3,
       "categories": {
+        "implementation": {
+          "files": 1,
+          "bytes": 1326,
+          "codeLines": 1,
+          "totalLines": 1,
+          "blankLines": 0,
+          "commentLines": 0
+        },
         "test": {
           "files": 1,
           "bytes": 836,
@@ -234,7 +242,7 @@
           "commentLines": 3
         }
       },
-      "percentage": 0.3
+      "percentage": 0.7
     },
     {
       "name": "Batchfile",
@@ -295,7 +303,7 @@
   "skipped": {
     "excluded": 4,
     "binary": 1,
-    "unknown": 19,
+    "unknown": 20,
     "unreadable": 0
   }
 }
