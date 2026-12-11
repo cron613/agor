@@ -270,7 +270,8 @@ func TypeName(v any) string { return typeName(v) }
 func typeName(v any) string {
 	switch v.(type) {
  case *Bitset:return "bitset"
-	case *Vector: return "vector"
+	case *Storage: return x.kind
+ case *Vector: return "vector"
 	case nil:
 		return "none"
 	case bool:

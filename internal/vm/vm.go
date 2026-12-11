@@ -117,7 +117,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}, "bounded": &Builtin{Name:"bounded",ContextFn:boundedBuiltin}, "partial": &Builtin{Name:"partial",ContextFn:partialBuiltin}, "compose": &Builtin{Name:"compose",ContextFn:composeBuiltin}},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}, "bounded": &Builtin{Name:"bounded",ContextFn:boundedBuiltin}, "partial": &Builtin{Name:"partial",ContextFn:partialBuiltin}, "compose": &Builtin{Name:"compose",ContextFn:composeBuiltin}, "cell": &Builtin{Name:"cell",Fn:makeStorage("cell")}, "adaptive": &Builtin{Name:"adaptive",Fn:makeStorage("adaptive")}, "history": &Builtin{Name:"history",Fn:makeStorage("history")}, "bounded_value": &Builtin{Name:"bounded_value",Fn:makeStorage("bounded_value")}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
