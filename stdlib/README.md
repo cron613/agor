@@ -54,7 +54,7 @@ At most 1,024 unfinished tasks may exist in one program. Shared collection opera
 
 ## Modules
 
-The runtime currently exposes two module-like dictionaries through attribute access:
+The runtime currently exposes three module-like dictionaries through attribute access:
 
 ### `math`
 
@@ -69,6 +69,23 @@ radius = 5
 area = math.pi * math.pow(radius, 2)
 print(math.sqrt(81), math.floor(3.9), area)
 print(math.gcd(24, 36), math.factorial(5))
+```
+
+### `json`
+
+Functions: `dumps(value)`, `loads(text)`.
+
+- `json.dumps` serializes Agor `none`, booleans, numbers, strings, lists, and dictionaries.
+- JSON object keys must be strings.
+- Non-finite floats and runtime-only values such as tasks and ranges are rejected.
+- `json.loads` parses JSON into Agor values: objects become dictionaries, arrays become lists, integers that fit signed 64-bit become `int`, and other JSON numbers become `float`.
+- Trailing non-whitespace data is rejected.
+
+```agor
+record = {"name": "Agor", "version": 1, "active": true}
+text = json.dumps(record)
+restored = json.loads(text)
+print(restored["name"], restored["version"])
 ```
 
 ### `statistics`
