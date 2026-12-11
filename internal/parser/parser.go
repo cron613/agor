@@ -604,7 +604,7 @@ func (p *Parser) parseTypedDeclaration() (ast.Stmt,error) {
   if _,err=p.expect(lexer.COLON);err!=nil{return nil,err}
   name,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};typ=name.Literal
   if typ=="vector" {if _,e=p.expect(lexer.LBRACKET);e!=nil{return nil,e}; elem,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};if _,e=p.expect(lexer.RBRACKET);e!=nil{return nil,e};typ="vector["+elem.Literal+"]"}
-  switch typ {case "i8","i16","i32","i64","u8","u16","u32","vector[int]","vector[float]","int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
+  switch typ {case "fixed","rational","cell","adaptive","history","bounded_value","i8","i16","i32","i64","u8","u16","u32","vector[int]","vector[float]","int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
  }
  var value ast.Expr
  if p.check(lexer.NEWLINE) {

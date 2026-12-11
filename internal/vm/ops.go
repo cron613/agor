@@ -63,6 +63,7 @@ func intArith(op bytecode.Op, ai, bi int64) (any, error) {
 }
 
 func binaryArith(op bytecode.Op, a, b any) (any, error) {
+ _,ae:=a.(*Exact);_,be:=b.(*Exact);if ae||be{return exactArith(op,a,b)}
 	if ai, ok := a.(int64); ok {
 		if bi, ok := b.(int64); ok {
 			return intArith(op, ai, bi)

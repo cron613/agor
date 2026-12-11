@@ -270,7 +270,8 @@ func TypeName(v any) string { return typeName(v) }
 func typeName(v any) string {
 	switch v.(type) {
  case *Bitset:return "bitset"
-	case *Storage: return x.kind
+	case *Storage: return v.(*Storage).kind
+ case *Exact: return v.(*Exact).kind
  case *Vector: return "vector"
 	case nil:
 		return "none"
@@ -302,6 +303,7 @@ func typeName(v any) string {
 }
 
 func valuesEqual(a, b any) bool {
+ if x,ok:=a.(*Exact);ok {y,ok:=exactRat(b);return ok&&x.r.Cmp(y)==0};if x,ok:=b.(*Exact);ok {y,ok:=exactRat(a);return ok&&x.r.Cmp(y)==0}
 	switch x := a.(type) {
 	case int64:
 		switch y := b.(type) {
@@ -341,6 +343,8 @@ func formatFloat(f float64) string {
 // ToDisplayString renders a value the way print() does.
 func ToDisplayString(v any) string {
 	switch x := v.(type) {
+ case *Exact: return x.display()
+ case *Storage: return "<"+x.kind+">"
  case *Bitset:return fmt.Sprintf("bitset(%d)",x.Len())
 	case *Vector: return ToDisplayString(&List{Items:x.Snapshot()})
 	case nil:
