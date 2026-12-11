@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"sort"
 	"strconv"
+	"strings"
 
 	"agor/internal/vm"
 )
@@ -176,7 +178,11 @@ func installModules(v *vm.VM) {
 		decoder.UseNumber()
 		value, err := decodeJSON(decoder)
 		if err != nil { return nil, fmt.Errorf("json.loads(): %w", err) }
-		if _, err := decoder.Token(); err == nil { return nil, fmt.Errorf("json.loads(): unexpected trailing JSON data") }
+		if _, err := decoder.Token(); err == nil {
+			return nil, fmt.Errorf("json.loads(): unexpected trailing JSON data")
+		} else if err != io.EOF {
+			return nil, fmt.Errorf("json.loads(): %w", err)
+		}
 		return value, nil
 	})})
 	v.RegisterBuiltin("json", jsonModule)
