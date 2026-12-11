@@ -4,9 +4,9 @@
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
     "files": 81,
-    "bytes": 367514,
-    "codeLines": 10342,
-    "totalLines": 11356,
+    "bytes": 367893,
+    "codeLines": 10345,
+    "totalLines": 11359,
     "blankLines": 1014,
     "commentLines": 625,
     "languages": 7,
@@ -21,9 +21,9 @@
       },
       "implementation": {
         "files": 48,
-        "bytes": 293183,
-        "codeLines": 8169,
-        "totalLines": 8874,
+        "bytes": 293562,
+        "codeLines": 8172,
+        "totalLines": 8877,
         "blankLines": 705,
         "commentLines": 582
       },
@@ -76,7 +76,7 @@
           "commentLines": 30
         }
       },
-      "percentage": 58.2
+      "percentage": 58.1
     },
     {
       "name": "Python",
@@ -116,7 +116,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 24.6
+      "percentage": 24.5
     },
     {
       "name": "JavaScript",
@@ -151,7 +151,7 @@
           "commentLines": 3
         }
       },
-      "percentage": 7.5
+      "percentage": 7.6
     },
     {
       "name": "HTML",
@@ -161,22 +161,22 @@
         ".htm"
       ],
       "files": 5,
-      "bytes": 25328,
-      "codeLines": 234,
-      "totalLines": 237,
+      "bytes": 25707,
+      "codeLines": 237,
+      "totalLines": 240,
       "blankLines": 3,
       "commentLines": 0,
       "categories": {
         "implementation": {
           "files": 5,
-          "bytes": 25328,
-          "codeLines": 234,
-          "totalLines": 237,
+          "bytes": 25707,
+          "codeLines": 237,
+          "totalLines": 240,
           "blankLines": 3,
           "commentLines": 0
         }
       },
-      "percentage": 6.9
+      "percentage": 7.0
     },
     {
       "name": "Agor",
@@ -303,7 +303,7 @@
   "skipped": {
     "excluded": 4,
     "binary": 2,
-    "unknown": 40,
+    "unknown": 42,
     "unreadable": 0
   }
 }
