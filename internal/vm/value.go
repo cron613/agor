@@ -366,8 +366,8 @@ func ToDisplayString(v any) string {
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case *Function:
-		if x.Proto.Kind == "lambda" { return "<lambda>" }
-		if x.Proto.Kind == "proc" { return fmt.Sprintf("<proc %s>", x.Proto.Name) }
+		if x.Proto.Kind == bytecode.FunctionKindLambda { return "<lambda>" }
+		if x.Proto.Kind == bytecode.FunctionKindProc { return fmt.Sprintf("<proc %s>", x.Proto.Name) }
 		return fmt.Sprintf("<func %s>", x.Proto.Name)
 	case *Builtin:
 		return fmt.Sprintf("<builtin %s>", x.Name)
