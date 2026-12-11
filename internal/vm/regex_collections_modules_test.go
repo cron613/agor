@@ -28,7 +28,13 @@ print(re.search("z+", "abc") == none)
 	v := vm.New()
 	builtins.Install(v, &out, strings.NewReader(""))
 	if err := v.Run(chunk); err != nil { t.Fatalf("runtime error: %v", err) }
-	want := `123 6 9\norder\n["one", "two"]\nitem#\n["a", "b", "c"]\ntrue\n`
+	want := `123 6 9
+order
+["one", "two"]
+item#
+["a", "b", "c"]
+true
+`
 	if got := out.String(); got != want { t.Fatalf("unexpected output\ngot: %q\nwant: %q", got, want) }
 }
 
