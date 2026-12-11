@@ -10,5 +10,6 @@ func installEntropy(v *vm.VM){
  for _,c:=range counts{if c==0{continue};p:=float64(c)/float64(n);h-=p*math.Log2(p);squares+=p*p;if p>maxp{maxp=p}}
  switch name{case "minimum":return -math.Log2(maxp),nil;case "normalized":return h/8,nil;case "redundancy":return 1-h/8,nil;case "collision":return -math.Log2(squares),nil};return h,nil
  })})}
+ installEntropyDistributions(m)
  v.RegisterBuiltin("entropy",m)
 }
