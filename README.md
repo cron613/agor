@@ -66,6 +66,10 @@ REPL's raw-terminal line editor.
 | `analytics/` | Native language statistics generator (Python, stdlib only) |
 | `docs/` | Generated language statistics SVGs |
 
+## Standard library
+
+The current built-in API is documented in [stdlib/README.md](stdlib/README.md), with runnable examples in [stdlib/examples/](stdlib/examples/). Agor 0.x exposes these functions globally; it does not yet support source-level `import` or independently installable library packages.
+
 ## Documentation
 
 - [`LANGUAGE.md`](LANGUAGE.md) — the language reference: lexical structure,
