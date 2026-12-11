@@ -41,6 +41,10 @@ Every `ast.Stmt`'s `Base` (`Line`/`Col`) is set from the statement's leading tok
 **Parser** (`internal/parser`): recursive descent with precedence climbing for expressions, producing the `internal/ast` node tree.
 
 **Compiler** (`internal/compiler`): lowers a `*ast.Program` to a `*bytecode.Chunk`.
+- Named `func` and `proc` declarations compile to `*bytecode.FunctionProto` constants. The proto carries a typed `FunctionKind`; a `proc` compiles its final bare expression directly to `OpReturn`.
+- A `lambda` compiles to a nested `FunctionProto` plus `OpMakeClosure`. The compiler walks the expression to identify free names that resolve to enclosing function locals, emits `OpLoadLocal` instructions in deterministic capture order, and records destination local slots in `CaptureSlots`. Nested lambdas propagate their free names outward so intermediate closures retain values needed to create inner closures.
+- Closure captures are value snapshots of local bindings at lambda creation. Reference-valued objects (lists/dicts) retain their ordinary shared identity. Names not resolved to enclosing locals remain global references.
+
 - Function-local scoping uses a *prescan* (`collectLocals`): every name assigned anywhere in a function's body (including in nested blocks) is treated as local to that function for its entire body, mirroring Python's scoping rule — not "declared at first assignment, global before that."
 - Globals are addressed by slot index, not name, at runtime. `bytecode.GlobalTable` assigns each global name a stable slot shared by the top-level chunk and every function chunk that references it, so `OpLoadGlobal`/`OpStoreGlobal` are plain slice indexing rather than map lookups.
 - `Compile` gives a program its own fresh `GlobalTable`. `CompileREPL` takes a caller-owned `GlobalTable` so a name defined in one REPL input keeps the same slot in later inputs, and — when the final statement is a bare expression — leaves its value on the stack instead of popping it, which is how the REPL echoes results.
