@@ -1,0 +1,83 @@
+# Agor Standard Library
+
+**Release line:** Agor 0.x  
+**Status:** Public reference for the standard library implemented by the runtime.  
+**Implementation:** `internal/builtins` and VM-provided collection/task methods.
+
+Agor's current standard library is built into the runtime and is available as global functions. It is not a collection of importable source modules: Agor 0.x does not yet implement `import`, packages, or a module namespace. This directory publishes the API contract and runnable examples without pretending those missing mechanisms already exist.
+
+## Built-in functions
+
+| Function | Signature | Description |
+|---|---|---|
+| `print` | `print(...values)` | Prints values separated by spaces, followed by a newline. |
+| `len` | `len(value)` | Returns the number of Unicode code points in a string, or the number of entries in a list/dictionary. |
+| `range` | `range(stop)`, `range(start, stop[, step])` | Creates a lazy integer sequence. The stop value is exclusive; step cannot be zero. |
+| `random` | `random(max)`, `random(min, max)` | Returns a random integer in `[0, max)` or the inclusive interval `[min, max]`. |
+| `input` | `input([prompt])` | Writes an optional prompt and reads one line. Returns an empty string at EOF. |
+| `str` | `str(value)` | Converts a value to its display string. |
+| `int` | `int(value)` | Converts an integer-compatible value or decimal string to an integer. |
+| `float` | `float(value)` | Converts a number or decimal string to a float. |
+| `type` | `type(value)` | Returns the runtime type name as a string. |
+| `clock` | `clock()` | Returns seconds since the Unix epoch as a float. |
+| `clock_start` | `clock_start()` | Starts or restarts the runtime stopwatch. |
+| `clock_stop` | `clock_stop()` | Returns seconds elapsed since the most recent stopwatch start. |
+| `wait_all` | `wait_all(tasks)` | Waits for a list of tasks and returns results in input order. |
+| `sum` | `sum(values)` | Sums a numeric list or range. |
+| `min` | `min(values)` | Returns the smallest item in a non-empty numeric list or range. |
+| `max` | `max(values)` | Returns the largest item in a non-empty numeric list or range. |
+
+### Collections
+
+List values support:
+
+- `list.push(value)`: append a value.
+- `list.pop()`: remove and return the final value.
+
+Dictionary values support:
+
+- `dict.set(key, value)`: insert or replace a value.
+- `dict.get(key)`: retrieve a value; a missing key is a runtime error.
+- `dict.get(key, default)`: retrieve a value or return the supplied default.
+- `dict.keys()`: return keys in insertion order.
+
+Dictionary keys must be hashable: `none`, `bool`, `int`, `float`, or `string`.
+
+### Tasks
+
+A `spawn function_call` expression returns a task. Task values support:
+
+- `task.wait()`: wait for completion and return the function result.
+- `task.done()`: return whether the task has completed.
+
+At most 1,024 unfinished tasks may exist in one program. Shared collection operations are memory-safe, but compound operations are not automatically atomic.
+
+## Runnable examples
+
+Run examples from the repository root:
+
+```sh
+go run ./cmd/agor run stdlib/examples/core.agor
+go run ./cmd/agor run stdlib/examples/collections.agor
+go run ./cmd/agor run stdlib/examples/concurrency.agor
+```
+
+## Compatibility and guarantees
+
+- This reference describes the implementation in this repository, not a proposed future API.
+- Built-ins are global names; no import statement is required or currently available.
+- The checker maintains a separate built-in name/arity table. Any future built-in addition or signature change must update runtime registration, checker metadata, tests, and this reference together.
+- `sum`, `min`, and `max` accept numeric lists or ranges. Empty numeric lists are accepted by `sum` (result `0`) but rejected by `min` and `max`.
+- Integer overflow in checked integer operations is reported as a runtime error.
+- `random(max)` requires a positive integer. `random(min, max)` requires integer bounds with `min <= max`.
+- `int(float)` truncates toward zero. String conversions use decimal parsing.
+
+## Source of truth
+
+- [Language reference](../LANGUAGE.md)
+- [Normative language specification](../docs/LANGUAGE_SPEC.md)
+- [Runtime built-ins](../internal/builtins/builtins.go)
+- [VM values and collection/task methods](../internal/vm/value.go)
+- [Static checker built-in metadata](../internal/checker/checker.go)
+
+The standard library is versioned with Agor itself until a stable module and package compatibility model exists.
