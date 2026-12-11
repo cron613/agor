@@ -152,7 +152,7 @@ func TestFoldRecursesIntoFunctionBodies(t *testing.T) {
 }
 
 func TestOptimizerRecursesIntoNestedLambdaPrototypes(t *testing.T) {
-	chunk := compileSrc(t, "f = lambda x: lambda y: (2 + 3) * x * y\\n")
+	chunk := compileSrc(t, "f = lambda x: lambda y: (2 + 3) * x * y\n")
 	var inspect func(*bytecode.Chunk, int)
 	visited := 0
 	inspect = func(current *bytecode.Chunk, depth int) {
