@@ -12,5 +12,6 @@ func installBits(v *vm.VM){
  mask:=func(offset,width int64)(uint64,error){if offset<0||offset>64||width<0||width>64-offset{return 0,fmt.Errorf("invalid bit field")};if width==64{return ^uint64(0),nil};return (uint64(1)<<uint(width))-1,nil}
  add("extract",3,func(a []int64)(any,error){m,e:=mask(a[1],a[2]);if e!=nil{return nil,e};return int64((uint64(a[0])>>uint(a[1]))&m),nil})
  add("insert",4,func(a []int64)(any,error){m,e:=mask(a[2],a[3]);if e!=nil{return nil,e};if uint64(a[1]) &^ m !=0{return nil,fmt.Errorf("value does not fit bit field")};s:=uint(a[2]);return int64((uint64(a[0]) &^ (m<<s))|(uint64(a[1])<<s)),nil})
+ add("bitset",1,func(a []int64)(any,error){return vm.NewBitset(a[0])})
  v.RegisterBuiltin("bits",m)
 }

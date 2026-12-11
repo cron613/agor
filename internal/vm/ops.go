@@ -260,6 +260,7 @@ func setIndex(container, idx, val any) error {
 
 func getAttr(obj any, name string) (any, error) {
 	switch o := obj.(type) {
+ case *Bitset:return o.attr(name)
 	case *Vector: return o.attr(name)
 	case *List:
 		switch name {

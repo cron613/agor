@@ -52,7 +52,8 @@ func Install(v *vm.VM, out io.Writer, in io.Reader) {
 			return nil, fmt.Errorf("len() takes exactly 1 argument")
 		}
 		switch x := args[0].(type) {
-		case *vm.Vector:
+		case *vm.Bitset:return int64(x.Len()),nil
+ case *vm.Vector:
 			return int64(x.Len()),nil
 		case *vm.List:
 			return int64(x.Len()), nil

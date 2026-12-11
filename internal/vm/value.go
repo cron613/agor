@@ -268,6 +268,7 @@ func TypeName(v any) string { return typeName(v) }
 
 func typeName(v any) string {
 	switch v.(type) {
+ case *Bitset:return "bitset"
 	case *Vector: return "vector"
 	case nil:
 		return "none"
@@ -338,6 +339,7 @@ func formatFloat(f float64) string {
 // ToDisplayString renders a value the way print() does.
 func ToDisplayString(v any) string {
 	switch x := v.(type) {
+ case *Bitset:return fmt.Sprintf("bitset(%d)",x.Len())
 	case *Vector: return ToDisplayString(&List{Items:x.Snapshot()})
 	case nil:
 		return "none"
