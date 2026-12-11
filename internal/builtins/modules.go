@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -245,6 +246,63 @@ func installModules(v *vm.VM) {
 	})})
 	v.RegisterBuiltin("datetime", dateModule)
 
+	reModule := vm.NewDict()
+	reFn := func(name string, minArgs, maxArgs int, fn func([]any) (any, error)) {
+		reModule.Set(name, &vm.Builtin{Name: "re."+name, Fn: arity("re."+name, minArgs, maxArgs, fn)})
+	}
+	compilePattern := func(name string, args []any) (*regexp.Regexp, string, error) {
+		pattern, ok := args[0].(string); if !ok { return nil, "", fmt.Errorf("re.%s() pattern must be a string", name) }
+		text, ok := args[len(args)-1].(string); if !ok { return nil, "", fmt.Errorf("re.%s() text must be a string", name) }
+		r, err := regexp.Compile(pattern); if err != nil { return nil, "", fmt.Errorf("re.%s(): %w", name, err) }
+		return r, text, nil
+	}
+	reFn("search", 2, 2, func(args []any) (any, error) {
+		r, text, err := compilePattern("search", args); if err != nil { return nil, err }
+		loc := r.FindStringIndex(text); if loc == nil { return nil, nil }
+		result := vm.NewDict(); result.Set("match", text[loc[0]:loc[1]]); result.Set("start", int64(loc[0])); result.Set("end", int64(loc[1])); return result, nil
+	})
+	reFn("match", 2, 2, func(args []any) (any, error) {
+		r, text, err := compilePattern("match", args); if err != nil { return nil, err }
+		loc := r.FindStringIndex(text); if loc == nil || loc[0] != 0 { return nil, nil }
+		result := vm.NewDict(); result.Set("match", text[loc[0]:loc[1]]); result.Set("start", int64(loc[0])); result.Set("end", int64(loc[1])); return result, nil
+	})
+	reFn("findall", 2, 2, func(args []any) (any, error) {
+		r, text, err := compilePattern("findall", args); if err != nil { return nil, err }
+		matches := r.FindAllString(text, -1); items := make([]any, len(matches)); for i, m := range matches { items[i] = m }; return &vm.List{Items: items}, nil
+	})
+	reFn("sub", 3, 3, func(args []any) (any, error) {
+		pattern, ok := args[0].(string); if !ok { return nil, fmt.Errorf("re.sub() pattern must be a string") }
+		repl, ok := args[1].(string); if !ok { return nil, fmt.Errorf("re.sub() replacement must be a string") }
+		text, ok := args[2].(string); if !ok { return nil, fmt.Errorf("re.sub() text must be a string") }
+		r, err := regexp.Compile(pattern); if err != nil { return nil, fmt.Errorf("re.sub(): %w", err) }
+		return r.ReplaceAllString(text, repl), nil
+	})
+	reFn("split", 2, 2, func(args []any) (any, error) {
+		r, text, err := compilePattern("split", args); if err != nil { return nil, err }
+		parts := r.Split(text, -1); items := make([]any, len(parts)); for i, part := range parts { items[i] = part }; return &vm.List{Items: items}, nil
+	})
+	v.RegisterBuiltin("re", reModule)
+
+	collectionsModule := vm.NewDict()
+	collectionsModule.Set("Counter", &vm.Builtin{Name: "collections.Counter", Fn: arity("collections.Counter", 1, 1, func(args []any) (any, error) {
+		list, ok := args[0].(*vm.List); if !ok { return nil, fmt.Errorf("collections.Counter() requires a list") }
+		counter := vm.NewDict()
+		for _, item := range list.Snapshot() {
+			if !isHashableValue(item) { return nil, fmt.Errorf("collections.Counter() items must be hashable") }
+			current, exists := counter.Get(item)
+			if !exists { counter.Set(item, int64(1)); continue }
+			count, ok := current.(int64); if !ok { return nil, fmt.Errorf("collections.Counter() internal count error") }
+			if count == int64(^uint64(0)>>1) { return nil, fmt.Errorf("collections.Counter() count overflow") }
+			counter.Set(item, count+1)
+		}
+		return counter, nil
+	})})
+	collectionsModule.Set("deque", &vm.Builtin{Name: "collections.deque", Fn: arity("collections.deque", 1, 1, func(args []any) (any, error) {
+		list, ok := args[0].(*vm.List); if !ok { return nil, fmt.Errorf("collections.deque() requires a list") }
+		return &vm.List{Items: list.Snapshot()}, nil
+	})})
+	v.RegisterBuiltin("collections", collectionsModule)
+
 }
 
 func arity(name string, minArgs, maxArgs int, fn func([]any) (any, error)) func([]any) (any, error) {
@@ -346,4 +404,13 @@ func datetimeValue(t time.Time, includeTime bool) *vm.Dict {
 		result.Set("iso", t.Format(time.RFC3339Nano))
 	}
 	return result
+}
+
+func isHashableValue(value any) bool {
+	switch value.(type) {
+	case nil, bool, int64, float64, string:
+		return true
+	default:
+		return false
+	}
 }
