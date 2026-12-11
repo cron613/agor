@@ -52,6 +52,40 @@ A `spawn function_call` expression returns a task. Task values support:
 
 At most 1,024 unfinished tasks may exist in one program. Shared collection operations are memory-safe, but compound operations are not automatically atomic.
 
+## Modules
+
+The runtime currently exposes two module-like dictionaries through attribute access:
+
+### `math`
+
+Constants: `pi`, `e`, `tau`, `inf`, `nan`.
+
+Functions: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `exp`, `log`, `log10`, `log2`, `pow`, `hypot`, `floor`, `ceil`, `trunc`, `fabs`, `degrees`, `radians`, `factorial`, `gcd`, `lcm`, `isfinite`, `isinf`, `isnan`.
+
+Example:
+
+```agor
+radius = 5
+area = math.pi * math.pow(radius, 2)
+print(math.sqrt(81), math.floor(3.9), area)
+print(math.gcd(24, 36), math.factorial(5))
+```
+
+### `statistics`
+
+Functions: `mean`, `median`, `variance`, `stdev`, `pvariance`, `pstdev`.
+
+These functions accept a non-empty numeric list. Sample variance and standard deviation require at least two values.
+
+```agor
+scores = [72, 85, 91, 85, 77]
+print(statistics.mean(scores))
+print(statistics.median(scores))
+print(statistics.stdev(scores))
+```
+
+These module names are runtime globals, not importable source modules. Attribute access is supported through string-keyed dictionaries. A future import/module loader can replace this representation without changing the public call shape.
+
 ## Runnable examples
 
 Run examples from the repository root:
