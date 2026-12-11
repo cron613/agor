@@ -3,10 +3,10 @@
   "percentageBasis": "bytes",
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
-    "files": 80,
-    "bytes": 361475,
-    "codeLines": 10303,
-    "totalLines": 11317,
+    "files": 81,
+    "bytes": 366399,
+    "codeLines": 10342,
+    "totalLines": 11356,
     "blankLines": 1014,
     "commentLines": 625,
     "languages": 7,
@@ -20,10 +20,10 @@
         "commentLines": 1
       },
       "implementation": {
-        "files": 47,
-        "bytes": 287144,
-        "codeLines": 8130,
-        "totalLines": 8835,
+        "files": 48,
+        "bytes": 292068,
+        "codeLines": 8169,
+        "totalLines": 8874,
         "blankLines": 705,
         "commentLines": 582
       },
@@ -76,7 +76,7 @@
           "commentLines": 30
         }
       },
-      "percentage": 59.1
+      "percentage": 58.3
     },
     {
       "name": "Python",
@@ -116,7 +116,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 25.0
+      "percentage": 24.7
     },
     {
       "name": "JavaScript",
@@ -151,7 +151,7 @@
           "commentLines": 3
         }
       },
-      "percentage": 7.7
+      "percentage": 7.6
     },
     {
       "name": "HTML",
@@ -160,23 +160,23 @@
         ".html",
         ".htm"
       ],
-      "files": 4,
-      "bytes": 19289,
-      "codeLines": 195,
-      "totalLines": 198,
+      "files": 5,
+      "bytes": 24213,
+      "codeLines": 234,
+      "totalLines": 237,
       "blankLines": 3,
       "commentLines": 0,
       "categories": {
         "implementation": {
-          "files": 4,
-          "bytes": 19289,
-          "codeLines": 195,
-          "totalLines": 198,
+          "files": 5,
+          "bytes": 24213,
+          "codeLines": 234,
+          "totalLines": 237,
           "blankLines": 3,
           "commentLines": 0
         }
       },
-      "percentage": 5.3
+      "percentage": 6.6
     },
     {
       "name": "Agor",
@@ -216,7 +216,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 2.0
+      "percentage": 1.9
     },
     {
       "name": "TypeScript",
@@ -274,7 +274,7 @@
     "files": 18,
     "bytes": 7062,
     "codeLines": 227,
-    "percentage": 2.0,
+    "percentage": 1.9,
     "implementation": {
       "files": 13,
       "bytes": 6264,
@@ -303,7 +303,7 @@
   "skipped": {
     "excluded": 4,
     "binary": 2,
-    "unknown": 39,
+    "unknown": 40,
     "unreadable": 0
   }
 }
