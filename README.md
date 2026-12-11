@@ -119,7 +119,7 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/language-stats-dark.svg">
-  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 58.1%, Python 24.5%, JavaScript 7.6%, HTML 7.0%, Agor 1.9%, TypeScript 0.9%, Batchfile 0.0%. 81 files, 10,345 code lines." width="880">
+  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 58.1%, Python 24.5%, JavaScript 7.5%, HTML 7.1%, Agor 1.9%, TypeScript 0.9%, Batchfile 0.0%. 81 files, 10,348 code lines." width="880">
 </picture>
 
 <a href="LANGUAGE.md"><img src="docs/agor-badge.svg" alt="Agor language badge" height="28"></a>
@@ -128,18 +128,18 @@ flowchart LR
 | --- | ---: | ---: | ---: | ---: |
 | Go | 35 | 7,060 | 208.7 KB | 58.1% |
 | Python | 15 | 2,104 | 88.2 KB | 24.5% |
-| JavaScript | 6 | 617 | 27.1 KB | 7.6% |
-| HTML | 5 | 237 | 25.1 KB | 7.0% |
+| JavaScript | 6 | 617 | 27.1 KB | 7.5% |
+| HTML | 5 | 240 | 25.4 KB | 7.1% |
 | **Agor** | 18 | 227 | 6.9 KB | 1.9% |
 | TypeScript | 1 | 93 | 3.1 KB | 0.9% |
 | Batchfile | 1 | 7 | 124 B | 0.0% |
-| **Total** | **81** | **10,345** | **359.3 KB** | **100.0%** |
+| **Total** | **81** | **10,348** | **359.6 KB** | **100.0%** |
 
 **Agor:** 227 code lines in 18 files (1.9% of tracked source by bytes) — 191 implementation, 25 test, 11 benchmark.
 
 | Category | Files | Code lines | Share of code |
 | --- | ---: | ---: | ---: |
-| Implementation | 48 | 8,172 | 79.0% |
+| Implementation | 48 | 8,175 | 79.0% |
 | Test | 30 | 2,132 | 20.6% |
 | Benchmark | 3 | 41 | 0.4% |
 

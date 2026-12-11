@@ -4,9 +4,9 @@
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
     "files": 81,
-    "bytes": 367893,
-    "codeLines": 10345,
-    "totalLines": 11359,
+    "bytes": 368183,
+    "codeLines": 10348,
+    "totalLines": 11362,
     "blankLines": 1014,
     "commentLines": 625,
     "languages": 7,
@@ -21,9 +21,9 @@
       },
       "implementation": {
         "files": 48,
-        "bytes": 293562,
-        "codeLines": 8172,
-        "totalLines": 8877,
+        "bytes": 293852,
+        "codeLines": 8175,
+        "totalLines": 8880,
         "blankLines": 705,
         "commentLines": 582
       },
@@ -151,7 +151,7 @@
           "commentLines": 3
         }
       },
-      "percentage": 7.6
+      "percentage": 7.5
     },
     {
       "name": "HTML",
@@ -161,22 +161,22 @@
         ".htm"
       ],
       "files": 5,
-      "bytes": 25707,
-      "codeLines": 237,
-      "totalLines": 240,
+      "bytes": 25997,
+      "codeLines": 240,
+      "totalLines": 243,
       "blankLines": 3,
       "commentLines": 0,
       "categories": {
         "implementation": {
           "files": 5,
-          "bytes": 25707,
-          "codeLines": 237,
-          "totalLines": 240,
+          "bytes": 25997,
+          "codeLines": 240,
+          "totalLines": 243,
           "blankLines": 3,
           "commentLines": 0
         }
       },
-      "percentage": 7.0
+      "percentage": 7.1
     },
     {
       "name": "Agor",
@@ -303,7 +303,7 @@
   "skipped": {
     "excluded": 4,
     "binary": 2,
-    "unknown": 42,
+    "unknown": 43,
     "unreadable": 0
   }
 }
