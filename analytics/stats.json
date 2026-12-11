@@ -1,0 +1,301 @@
+{
+  "schemaVersion": 1,
+  "percentageBasis": "bytes",
+  "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
+  "totals": {
+    "files": 54,
+    "bytes": 232008,
+    "codeLines": 7690,
+    "totalLines": 8486,
+    "blankLines": 796,
+    "commentLines": 530,
+    "languages": 7,
+    "byCategory": {
+      "benchmark": {
+        "files": 3,
+        "bytes": 928,
+        "codeLines": 41,
+        "totalLines": 51,
+        "blankLines": 10,
+        "commentLines": 1
+      },
+      "implementation": {
+        "files": 29,
+        "bytes": 179797,
+        "codeLines": 6089,
+        "totalLines": 6644,
+        "blankLines": 555,
+        "commentLines": 495
+      },
+      "test": {
+        "files": 22,
+        "bytes": 51283,
+        "codeLines": 1560,
+        "totalLines": 1791,
+        "blankLines": 231,
+        "commentLines": 34
+      }
+    }
+  },
+  "languages": [
+    {
+      "name": "Go",
+      "color": "#00ADD8",
+      "extensions": [
+        ".go"
+      ],
+      "files": 26,
+      "bytes": 164102,
+      "codeLines": 5967,
+      "totalLines": 6514,
+      "blankLines": 547,
+      "commentLines": 516,
+      "categories": {
+        "benchmark": {
+          "files": 1,
+          "bytes": 321,
+          "codeLines": 18,
+          "totalLines": 23,
+          "blankLines": 5,
+          "commentLines": 0
+        },
+        "implementation": {
+          "files": 16,
+          "bytes": 136220,
+          "codeLines": 4922,
+          "totalLines": 5334,
+          "blankLines": 412,
+          "commentLines": 486
+        },
+        "test": {
+          "files": 9,
+          "bytes": 27561,
+          "codeLines": 1027,
+          "totalLines": 1157,
+          "blankLines": 130,
+          "commentLines": 30
+        }
+      },
+      "percentage": 70.7
+    },
+    {
+      "name": "Python",
+      "color": "#3572A5",
+      "extensions": [
+        ".py"
+      ],
+      "files": 15,
+      "bytes": 58457,
+      "codeLines": 1391,
+      "totalLines": 1608,
+      "blankLines": 217,
+      "commentLines": 3,
+      "categories": {
+        "implementation": {
+          "files": 6,
+          "bytes": 35762,
+          "codeLines": 896,
+          "totalLines": 1019,
+          "blankLines": 123,
+          "commentLines": 2
+        },
+        "test": {
+          "files": 8,
+          "bytes": 22398,
+          "codeLines": 483,
+          "totalLines": 573,
+          "blankLines": 90,
+          "commentLines": 1
+        },
+        "benchmark": {
+          "files": 1,
+          "bytes": 297,
+          "codeLines": 12,
+          "totalLines": 16,
+          "blankLines": 4,
+          "commentLines": 0
+        }
+      },
+      "percentage": 25.2
+    },
+    {
+      "name": "HTML",
+      "color": "#E34C26",
+      "extensions": [
+        ".html",
+        ".htm"
+      ],
+      "files": 1,
+      "bytes": 3192,
+      "codeLines": 123,
+      "totalLines": 124,
+      "blankLines": 1,
+      "commentLines": 0,
+      "categories": {
+        "implementation": {
+          "files": 1,
+          "bytes": 3192,
+          "codeLines": 123,
+          "totalLines": 124,
+          "blankLines": 1,
+          "commentLines": 0
+        }
+      },
+      "percentage": 1.4
+    },
+    {
+      "name": "TypeScript",
+      "color": "#3178C6",
+      "extensions": [
+        ".ts",
+        ".tsx",
+        ".mts"
+      ],
+      "files": 1,
+      "bytes": 3154,
+      "codeLines": 93,
+      "totalLines": 105,
+      "blankLines": 12,
+      "commentLines": 4,
+      "categories": {
+        "implementation": {
+          "files": 1,
+          "bytes": 3154,
+          "codeLines": 93,
+          "totalLines": 105,
+          "blankLines": 12,
+          "commentLines": 4
+        }
+      },
+      "percentage": 1.4
+    },
+    {
+      "name": "Agor",
+      "color": "#7857D6",
+      "extensions": [
+        ".agor"
+      ],
+      "files": 9,
+      "bytes": 2143,
+      "codeLines": 84,
+      "totalLines": 100,
+      "blankLines": 16,
+      "commentLines": 4,
+      "categories": {
+        "benchmark": {
+          "files": 1,
+          "bytes": 310,
+          "codeLines": 11,
+          "totalLines": 12,
+          "blankLines": 1,
+          "commentLines": 1
+        },
+        "implementation": {
+          "files": 4,
+          "bytes": 1345,
+          "codeLines": 48,
+          "totalLines": 55,
+          "blankLines": 7,
+          "commentLines": 3
+        },
+        "test": {
+          "files": 4,
+          "bytes": 488,
+          "codeLines": 25,
+          "totalLines": 33,
+          "blankLines": 8,
+          "commentLines": 0
+        }
+      },
+      "percentage": 0.9
+    },
+    {
+      "name": "JavaScript",
+      "color": "#F1E05A",
+      "extensions": [
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ],
+      "files": 1,
+      "bytes": 836,
+      "codeLines": 25,
+      "totalLines": 28,
+      "blankLines": 3,
+      "commentLines": 3,
+      "categories": {
+        "test": {
+          "files": 1,
+          "bytes": 836,
+          "codeLines": 25,
+          "totalLines": 28,
+          "blankLines": 3,
+          "commentLines": 3
+        }
+      },
+      "percentage": 0.4
+    },
+    {
+      "name": "Batchfile",
+      "color": "#C1F12E",
+      "extensions": [
+        ".bat",
+        ".cmd"
+      ],
+      "files": 1,
+      "bytes": 124,
+      "codeLines": 7,
+      "totalLines": 7,
+      "blankLines": 0,
+      "commentLines": 0,
+      "categories": {
+        "implementation": {
+          "files": 1,
+          "bytes": 124,
+          "codeLines": 7,
+          "totalLines": 7,
+          "blankLines": 0,
+          "commentLines": 0
+        }
+      },
+      "percentage": 0.0
+    }
+  ],
+  "agor": {
+    "files": 9,
+    "bytes": 2143,
+    "codeLines": 84,
+    "percentage": 0.9,
+    "implementation": {
+      "files": 4,
+      "bytes": 1345,
+      "codeLines": 48,
+      "totalLines": 55,
+      "blankLines": 7,
+      "commentLines": 3
+    },
+    "test": {
+      "files": 4,
+      "bytes": 488,
+      "codeLines": 25,
+      "totalLines": 33,
+      "blankLines": 8,
+      "commentLines": 0
+    },
+    "benchmark": {
+      "files": 1,
+      "bytes": 310,
+      "codeLines": 11,
+      "totalLines": 12,
+      "blankLines": 1,
+      "commentLines": 1
+    }
+  },
+  "skipped": {
+    "excluded": 4,
+    "binary": 1,
+    "unknown": 15,
+    "unreadable": 0
+  }
+}
