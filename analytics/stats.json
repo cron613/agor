@@ -3,12 +3,12 @@
   "percentageBasis": "bytes",
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
-    "files": 74,
-    "bytes": 321549,
-    "codeLines": 9641,
-    "totalLines": 10592,
-    "blankLines": 951,
-    "commentLines": 589,
+    "files": 78,
+    "bytes": 352949,
+    "codeLines": 10226,
+    "totalLines": 11239,
+    "blankLines": 1013,
+    "commentLines": 625,
     "languages": 7,
     "byCategory": {
       "benchmark": {
@@ -20,12 +20,12 @@
         "commentLines": 1
       },
       "implementation": {
-        "files": 41,
-        "bytes": 247218,
-        "codeLines": 7468,
-        "totalLines": 8110,
-        "blankLines": 642,
-        "commentLines": 546
+        "files": 45,
+        "bytes": 278618,
+        "codeLines": 8053,
+        "totalLines": 8757,
+        "blankLines": 704,
+        "commentLines": 582
       },
       "test": {
         "files": 30,
@@ -76,7 +76,7 @@
           "commentLines": 30
         }
       },
-      "percentage": 66.5
+      "percentage": 60.6
     },
     {
       "name": "Python",
@@ -116,7 +116,67 @@
           "commentLines": 0
         }
       },
-      "percentage": 28.1
+      "percentage": 25.6
+    },
+    {
+      "name": "JavaScript",
+      "color": "#F1E05A",
+      "extensions": [
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs"
+      ],
+      "files": 5,
+      "bytes": 25916,
+      "codeLines": 586,
+      "totalLines": 650,
+      "blankLines": 64,
+      "commentLines": 39,
+      "categories": {
+        "implementation": {
+          "files": 4,
+          "bytes": 25080,
+          "codeLines": 561,
+          "totalLines": 622,
+          "blankLines": 61,
+          "commentLines": 36
+        },
+        "test": {
+          "files": 1,
+          "bytes": 836,
+          "codeLines": 25,
+          "totalLines": 28,
+          "blankLines": 3,
+          "commentLines": 3
+        }
+      },
+      "percentage": 7.3
+    },
+    {
+      "name": "HTML",
+      "color": "#E34C26",
+      "extensions": [
+        ".html",
+        ".htm"
+      ],
+      "files": 3,
+      "bytes": 12621,
+      "codeLines": 149,
+      "totalLines": 151,
+      "blankLines": 2,
+      "commentLines": 0,
+      "categories": {
+        "implementation": {
+          "files": 3,
+          "bytes": 12621,
+          "codeLines": 149,
+          "totalLines": 151,
+          "blankLines": 2,
+          "commentLines": 0
+        }
+      },
+      "percentage": 3.6
     },
     {
       "name": "Agor",
@@ -156,32 +216,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 2.2
-    },
-    {
-      "name": "HTML",
-      "color": "#E34C26",
-      "extensions": [
-        ".html",
-        ".htm"
-      ],
-      "files": 2,
-      "bytes": 4975,
-      "codeLines": 124,
-      "totalLines": 125,
-      "blankLines": 1,
-      "commentLines": 0,
-      "categories": {
-        "implementation": {
-          "files": 2,
-          "bytes": 4975,
-          "codeLines": 124,
-          "totalLines": 125,
-          "blankLines": 1,
-          "commentLines": 0
-        }
-      },
-      "percentage": 1.5
+      "percentage": 2.0
     },
     {
       "name": "TypeScript",
@@ -207,42 +242,7 @@
           "commentLines": 4
         }
       },
-      "percentage": 1.0
-    },
-    {
-      "name": "JavaScript",
-      "color": "#F1E05A",
-      "extensions": [
-        ".js",
-        ".jsx",
-        ".mjs",
-        ".cjs"
-      ],
-      "files": 2,
-      "bytes": 2162,
-      "codeLines": 26,
-      "totalLines": 29,
-      "blankLines": 3,
-      "commentLines": 3,
-      "categories": {
-        "implementation": {
-          "files": 1,
-          "bytes": 1326,
-          "codeLines": 1,
-          "totalLines": 1,
-          "blankLines": 0,
-          "commentLines": 0
-        },
-        "test": {
-          "files": 1,
-          "bytes": 836,
-          "codeLines": 25,
-          "totalLines": 28,
-          "blankLines": 3,
-          "commentLines": 3
-        }
-      },
-      "percentage": 0.7
+      "percentage": 0.9
     },
     {
       "name": "Batchfile",
@@ -274,7 +274,7 @@
     "files": 18,
     "bytes": 7062,
     "codeLines": 227,
-    "percentage": 2.2,
+    "percentage": 2.0,
     "implementation": {
       "files": 13,
       "bytes": 6264,
@@ -303,7 +303,7 @@
   "skipped": {
     "excluded": 4,
     "binary": 1,
-    "unknown": 34,
+    "unknown": 36,
     "unreadable": 0
   }
 }
