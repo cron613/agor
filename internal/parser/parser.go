@@ -179,6 +179,18 @@ func (p *Parser) parseNamedFunction(memo, autoReturn bool) (ast.Stmt, error) {
 	return &ast.FuncDecl{Base: ast.NewBase(fn.Line, fn.Col), Name: name.Literal, Params: params, Body: body, Memo: memo, AutoReturn: autoReturn}, nil
 }
 
+func (p *Parser) parseLambdaParameters() ([]string, error) {
+	var params []string
+	if p.check(lexer.COLON) { return params, nil }
+	for {
+		id, err := p.expect(lexer.IDENT)
+		if err != nil { return nil, err }
+		params = append(params, id.Literal)
+		if _, ok := p.accept(lexer.COMMA); !ok { break }
+	}
+	return params, nil
+}
+
 func (p *Parser) parseParameters() ([]string, error) {
 	var params []string
 	if p.check(lexer.RPAREN) { return params, nil }
@@ -517,7 +529,7 @@ func (p *Parser) parsePrimary() (ast.Expr, error) {
 		return &ast.Ident{Name: t.Literal, Base: ast.NewBase(t.Line, t.Col)}, nil
 	case lexer.LAMBDA:
 		p.advance()
-		params, err := p.parseParameters()
+		params, err := p.parseLambdaParameters()
 		if err != nil { return nil, err }
 		if _, err := p.expect(lexer.COLON); err != nil { return nil, err }
 		body, err := p.parseExpr()
