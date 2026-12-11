@@ -13,7 +13,7 @@ implemented — see `examples/` for complete runnable programs.
 
 - **Comments** start with `#` and run to end of line.
 - **Indentation is significant.** A block is opened by a trailing `:` on the
-  header line (`if ...:`, `func ...:`, `while ...:`, `for ...:`) and consists
+  header line (`if ...:`, `func ...:`, `proc ...:`, `while ...:`, `for ...:`) and consists
   of the following more-deeply-indented lines, exactly like Python.
 - Statements end at a newline; an expression may be split across multiple
   lines while inside unclosed `(`, `[`, or `{`.
