@@ -275,7 +275,8 @@ func (vm *VM) loop() error {
 			if instr.Op==bytecode.OpDeclareGlobal {typ=vm.pop().(string)}
 			val:=vm.pop()
 			vm.globalsMu.Lock()
-			err:=storeTyped(vm.globalTypes,instr.A,typ,val)
+			val,err:=convertTyped(vm.globalTypes,instr.A,typ,val)
+			if err==nil {err=storeTyped(vm.globalTypes,instr.A,typ,val)}
 			if err==nil {vm.globals[instr.A]=val}
 			vm.globalsMu.Unlock()
 			if err!=nil{return vm.rtErr(instr,err.Error())}
@@ -285,6 +286,7 @@ func (vm *VM) loop() error {
 			typ:=""
 			if instr.Op==bytecode.OpDeclareLocal {typ=vm.pop().(string);if f.declared==nil {f.declared=make(map[int32]string)}}
 			val:=vm.pop()
+			val,err:=convertTyped(f.declared,instr.A,typ,val);if err!=nil{return vm.rtErr(instr,err.Error())}
 			if err:=storeTyped(f.declared,instr.A,typ,val);err!=nil{return vm.rtErr(instr,err.Error())}
 			vm.locals[f.localsBase+int(instr.A)]=val
 
@@ -683,7 +685,7 @@ func storeTyped(types map[int32]string, slot int32, declaration string, value an
   if typ!="" && typ!=declaration {return fmt.Errorf("cannot change declared type %s to %s",typ,declaration)}
   typ=declaration
  }
- if typ!="" && typ!="any" && typeName(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}
+ if typ!="" && typ!="any" && declaredValueType(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}
  if declaration!="" {types[slot]=typ}
  return nil
 }

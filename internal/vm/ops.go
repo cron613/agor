@@ -193,6 +193,7 @@ func normalizeIndex(idx int64, length int) (int, error) {
 
 func getIndex(container, idx any) (any, error) {
 	switch c := container.(type) {
+	case *Vector: return c.get(idx)
 	case *List:
 		i, ok := idx.(int64)
 		if !ok {
@@ -232,6 +233,7 @@ func getIndex(container, idx any) (any, error) {
 
 func setIndex(container, idx, val any) error {
 	switch c := container.(type) {
+	case *Vector: return c.set(idx,val)
 	case *List:
 		i, ok := idx.(int64)
 		if !ok {
@@ -258,6 +260,7 @@ func setIndex(container, idx, val any) error {
 
 func getAttr(obj any, name string) (any, error) {
 	switch o := obj.(type) {
+	case *Vector: return o.attr(name)
 	case *List:
 		switch name {
 		case "push":

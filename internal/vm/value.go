@@ -223,6 +223,7 @@ func newStringIterator(s string) *iterator {
 
 func getIterator(v any) (*iterator, error) {
 	switch x := v.(type) {
+	case *Vector: return newListIterator(&List{Items:x.Snapshot()}),nil
 	case *List:
 		return newListIterator(x), nil
 	case *Dict:
@@ -238,6 +239,7 @@ func getIterator(v any) (*iterator, error) {
 
 func truthy(v any) bool {
 	switch x := v.(type) {
+	case *Vector: return x.Len()>0
 	case nil:
 		return false
 	case bool:
@@ -266,6 +268,7 @@ func TypeName(v any) string { return typeName(v) }
 
 func typeName(v any) string {
 	switch v.(type) {
+	case *Vector: return "vector"
 	case nil:
 		return "none"
 	case bool:
@@ -335,6 +338,7 @@ func formatFloat(f float64) string {
 // ToDisplayString renders a value the way print() does.
 func ToDisplayString(v any) string {
 	switch x := v.(type) {
+	case *Vector: return ToDisplayString(&List{Items:x.Snapshot()})
 	case nil:
 		return "none"
 	case bool:

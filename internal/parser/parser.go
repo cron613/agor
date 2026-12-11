@@ -603,7 +603,8 @@ func (p *Parser) parseTypedDeclaration() (ast.Stmt,error) {
  if t.Type==lexer.STATIC {
   if _,err=p.expect(lexer.COLON);err!=nil{return nil,err}
   name,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};typ=name.Literal
-  switch typ {case "int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
+  if typ=="vector" {if _,e=p.expect(lexer.LBRACKET);e!=nil{return nil,e}; elem,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};if _,e=p.expect(lexer.RBRACKET);e!=nil{return nil,e};typ="vector["+elem.Literal+"]"}
+  switch typ {case "vector[int]","vector[float]","int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
  }
  if _,err=p.expect(lexer.ASSIGN);err!=nil{return nil,err}
  value,err:=p.parseExpr();if err!=nil{return nil,err}
