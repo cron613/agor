@@ -10,11 +10,11 @@
 
 # Agor
 
-Agor is a small, dynamically typed, Python-like programming language implemented
-in Go. It has a hand-written lexer and parser, an AST, a compiler that lowers the
-AST to a custom bytecode, and a stack-based virtual machine that executes it.
-A WebAssembly build plus a TypeScript front end let the language run in a
-browser playground.
+![LANGUAGE PROFILE](docs/panel-01.svg)
+
+**Agor is an independent, Python-like programming language implemented in Go.** Its hand-written lexer and parser produce an AST, which the compiler lowers to custom bytecode for a stack-based virtual machine. A WebAssembly build and TypeScript front end provide a browser playground.
+
+> Design principle: a readable source language, a distinct bytecode format, and a shared execution engine.
 
 ```agor
 memo func fib(n):
@@ -26,45 +26,47 @@ tasks = [spawn fib(30), spawn fib(31)]
 print(sum(wait_all(tasks)))
 ```
 
-## Highlights
+## Capabilities
 
-- **Python-like syntax** — indentation-defined blocks, `func`, `proc`, `lambda`,
-  `for ... in`, lists, dicts, and no static type system.
-- **One execution path** — `agor run` compiles and executes in one process,
-  while `agor build` / `agor exec` produce and consume `.agorc` bytecode files
-  through the same VM.
-- **Static checking** — `agor check` reports every undefined name, arity
-  mismatch, misplaced `break`/`continue` and unreachable statement in one pass,
-  without compiling or running the program.
-- **Functions and closures** — named `func`, implicit-return `proc`, and first-class
-  `lambda` closures with lexical local-variable capture.
-- **Memoization and concurrency** — opt-in `memo func` caching, and `spawn` /
-  `task.wait()` / `wait_all()` for parallel calls.
-- **Interactive REPL** — arrow-key history and Tab completion for keywords,
-  builtins and session globals.
-- **Browser playground** — the same VM compiled to WebAssembly, driven by
-  `web/`.
+![CAPABILITY MATRIX](docs/panel-02.svg)
+
+| Subsystem | Capability |
+|:--|:--|
+| Syntax | Indentation-defined blocks, lists, dictionaries and Python-like control flow |
+| Execution | In-memory compilation or serialized `.agorc` bytecode through the same VM |
+| Diagnostics | `agor check` detects undefined names, arity mismatches, misplaced loop control and unreachable statements |
+| Functions | Named `func`, implicit-return `proc`, lexical `lambda` closures |
+| Memoization | Opt-in `memo func` caching |
+| Concurrency | `spawn`, `task.wait()`, `wait_all()` |
+| Interactive shell | REPL history and completion |
+| Browser | WebAssembly VM with TypeScript front end |
+
+The default branch is dynamically typed; experimental type-system extensions may exist on development branches.
 
 ## Quick start
 
-```sh
-# Run a program
-go run ./cmd/agor run examples/fib.agor
+![BOOT SEQUENCE](docs/panel-03.svg)
 
-# Build the CLI
-go build -o bin/agor ./cmd/agor
+| Command | Purpose |
+|:--|:--|
+| `go run ./cmd/agor run examples/fib.agor` | Execute source |
+| `go build -o bin/agor ./cmd/agor` | Build CLI |
+| `go run ./cmd/agor check examples/fizzbuzz.agor` | Analyze without executing |
+| `go test ./...` | Run tests |
 
-# Analyse a program without running it
-go run ./cmd/agor check examples/fizzbuzz.agor
+The REPL uses `golang.org/x/term` for raw-terminal input.
 
-# Run the test suite
-go test ./...
+## System architecture
+
+![SYSTEM ARCHITECTURE](docs/panel-04.svg)
+
+```mermaid
+flowchart LR
+    S[Source] --> L[Lexer] --> P[Parser] --> A[AST] --> C[Compiler] --> B[Bytecode] --> V[Stack VM]
+    A --> D[Static checker]
+    B --> F[.agorc file]
+    F --> V
 ```
-
-The only non-standard-library dependency is `golang.org/x/term`, used for the
-REPL's raw-terminal line editor.
-
-## Repository layout
 
 | Path | Contents |
 | --- | --- |
@@ -80,9 +82,13 @@ REPL's raw-terminal line editor.
 
 ## Standard library
 
+![LIBRARY DIRECTORY](docs/panel-05.svg)
+
 The current built-in API is documented in [stdlib/README.md](stdlib/README.md), with runnable examples in [stdlib/examples/](stdlib/examples/). Agor 0.x exposes these functions globally; it does not yet support source-level `import` or independently installable library packages.
 
 ## Documentation
+
+![TECHNICAL ARCHIVE](docs/panel-06.svg)
 
 - [`LANGUAGE.md`](LANGUAGE.md) — the language reference: lexical structure,
   values, scoping, operators, control flow, functions, memoization,
@@ -96,6 +102,8 @@ Agor is not a language GitHub Linguist knows, so the repository measures its own
 source distribution from the files Git tracks and renders it as SVG. The numbers
 below are generated — see [`analytics/generate.py`](analytics/generate.py) and
 the workflow in [`.github/workflows/language-stats.yml`](.github/workflows/language-stats.yml).
+
+![SOURCE TELEMETRY](docs/panel-07.svg)
 
 <!-- LANG_STATS_START -->
 ## Language Statistics
