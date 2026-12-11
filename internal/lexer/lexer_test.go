@@ -95,7 +95,7 @@ func TestKeywordsAndOperators(t *testing.T) {
 }
 
 func TestProcAndLambdaKeywords(t *testing.T) {
-	assertTypes(t, "proc total(x):\\n    x\\nf = lambda y: y * 2\\n", []TokenType{
+	assertTypes(t, "proc total(x):\n    x\nf = lambda y: y * 2\n", []TokenType{
 		PROC, IDENT, LPAREN, IDENT, RPAREN, COLON, NEWLINE,
 		INDENT, IDENT, NEWLINE, DEDENT,
 		IDENT, ASSIGN, LAMBDA, IDENT, COLON, IDENT, STAR, INT, NEWLINE, EOF,
