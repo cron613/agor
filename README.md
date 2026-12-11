@@ -10,6 +10,10 @@ A readable programming language. Its own compiler. Its own virtual machine.
 
 Python-like syntax · Go runtime · Custom bytecode · Concurrent tasks
 
+**A project of [MIA Foundation](https://cron613.github.io/agor/foundation/).**
+
+Founded and maintained by [cron613](https://github.com/cron613).
+
 [![Download source](https://img.shields.io/badge/DOWNLOAD-SOURCE_ZIP-16774c?style=for-the-badge)](https://github.com/cron613/agor/archive/refs/heads/master.zip)
 [![Official website](https://img.shields.io/badge/OFFICIAL-WEBSITE-2458a6?style=for-the-badge)](https://cron613.github.io/agor/)
 [![Releases](https://img.shields.io/badge/RELEASES-GITHUB-444444?style=for-the-badge)](https://github.com/cron613/agor/releases)
@@ -75,6 +79,8 @@ go build -o agor ./cmd/agor
 More syntax details are available in the [language reference](LANGUAGE.md). Native functions are documented in the [standard library](stdlib/README.md).
 
 ## Developer resources
+
+[MIA Foundation](docs/foundation/README.md) is the independent, individually maintained project group behind Agor. The name is an umbrella identity, not a registered foundation or an external funding organization.
 
 [Architecture](CLAUDE.md) · [Examples](examples/) · [Benchmarks](bench/) · [Analytics](analytics/README.md) · [Issues](https://github.com/cron613/agor/issues)
 
