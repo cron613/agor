@@ -69,13 +69,13 @@ func TestProcAndLambdaBytecodeMetadata(t *testing.T) {
 	if err != nil { t.Fatalf("compile error: %v", err) }
 	var procFound, lambdaFound, closureOpcode bool
 	for _, value := range chunk.Constants {
-		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == "proc" {
+		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == bytecode.FunctionKindProc {
 			procFound = true
 			for _, instr := range proto.Chunk.Code {
 				if instr.Op == bytecode.OpReturn { break }
 			}
 		}
-		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == "lambda" {
+		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == bytecode.FunctionKindLambda {
 			lambdaFound = true
 		}
 	}
