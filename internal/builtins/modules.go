@@ -57,9 +57,9 @@ func installModules(v *vm.VM) {
 		return math.Atan2(y, x), nil
 	})
 	add("hypot", 2, -1, func(args []any) (any, error) {
-		values := make([]float64, len(args))
-		for i, arg := range args { x, err := numberArg("math.hypot", arg); if err != nil { return nil, err }; values[i] = x }
-		return math.Hypot(values[0], values[1]), nil
+		result := 0.0
+		for _, arg := range args { x, err := numberArg("math.hypot", arg); if err != nil { return nil, err }; result = math.Hypot(result, x) }
+		return result, nil
 	})
 	add("degrees", 1, 1, func(args []any) (any, error) {
 		x, err := numberArg("math.degrees", args[0]); if err != nil { return nil, err }
