@@ -1,0 +1,18 @@
+# math: familiar numerical functions and constants.
+radius = 5
+area = math.pi * math.pow(radius, 2)
+print("circle area:", area)
+print("square root:", math.sqrt(81))
+print("round down/up:", math.floor(3.9), math.ceil(3.1))
+print("factorial:", math.factorial(5))
+print("gcd/lcm:", math.gcd(24, 36), math.lcm(4, 6))
+print("degrees:", math.degrees(math.pi))
+
+# statistics: descriptive statistics over numeric lists.
+scores = [72, 85, 91, 85, 77]
+print("mean:", statistics.mean(scores))
+print("median:", statistics.median(scores))
+print("sample variance:", statistics.variance(scores))
+print("sample stdev:", statistics.stdev(scores))
+print("population variance:", statistics.pvariance(scores))
+print("population stdev:", statistics.pstdev(scores))
