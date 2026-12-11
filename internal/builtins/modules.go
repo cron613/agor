@@ -24,6 +24,7 @@ import (
 // This uses the existing attribute and call machinery; it does not add
 // source-level imports or pretend Agor already has a module loader.
 func installModules(v *vm.VM) {
+ installEntropy(v)
  installBits(v)
 	mathModule := vm.NewDict()
 	constants := map[string]float64{
