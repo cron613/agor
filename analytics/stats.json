@@ -4,7 +4,7 @@
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
     "files": 81,
-    "bytes": 366617,
+    "bytes": 367514,
     "codeLines": 10342,
     "totalLines": 11356,
     "blankLines": 1014,
@@ -21,7 +21,7 @@
       },
       "implementation": {
         "files": 48,
-        "bytes": 292286,
+        "bytes": 293183,
         "codeLines": 8169,
         "totalLines": 8874,
         "blankLines": 705,
@@ -76,7 +76,7 @@
           "commentLines": 30
         }
       },
-      "percentage": 58.3
+      "percentage": 58.2
     },
     {
       "name": "Python",
@@ -151,7 +151,7 @@
           "commentLines": 3
         }
       },
-      "percentage": 7.6
+      "percentage": 7.5
     },
     {
       "name": "HTML",
@@ -161,7 +161,7 @@
         ".htm"
       ],
       "files": 5,
-      "bytes": 24431,
+      "bytes": 25328,
       "codeLines": 234,
       "totalLines": 237,
       "blankLines": 3,
@@ -169,14 +169,14 @@
       "categories": {
         "implementation": {
           "files": 5,
-          "bytes": 24431,
+          "bytes": 25328,
           "codeLines": 234,
           "totalLines": 237,
           "blankLines": 3,
           "commentLines": 0
         }
       },
-      "percentage": 6.7
+      "percentage": 6.9
     },
     {
       "name": "Agor",
