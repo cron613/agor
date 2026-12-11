@@ -26,6 +26,8 @@ print(sum(wait_all(tasks)))
 
 ## Capabilities
 
+![RUNTIME CONTROL animated instrument panel](docs/console-capabilities.svg)
+
 | Subsystem | Capability |
 |:--|:--|
 | Syntax | Indentation-defined blocks, lists, dictionaries and Python-like control flow |
@@ -41,6 +43,8 @@ The default branch is dynamically typed; experimental type-system extensions may
 
 ## Quick start
 
+![BOOT TERMINAL animated instrument panel](docs/console-boot.svg)
+
 | Command | Purpose |
 |:--|:--|
 | `go run ./cmd/agor run examples/fib.agor` | Execute source |
@@ -51,6 +55,8 @@ The default branch is dynamically typed; experimental type-system extensions may
 The REPL uses `golang.org/x/term` for raw-terminal input.
 
 ## System architecture
+
+![SIGNAL ROUTING animated instrument panel](docs/console-architecture.svg)
 
 ```mermaid
 flowchart LR
@@ -74,9 +80,13 @@ flowchart LR
 
 ## Standard library
 
+![LIBRARY BUS animated instrument panel](docs/console-library.svg)
+
 The current built-in API is documented in [stdlib/README.md](stdlib/README.md), with runnable examples in [stdlib/examples/](stdlib/examples/). Agor 0.x exposes these functions globally; it does not yet support source-level `import` or independently installable library packages.
 
 ## Documentation
+
+![ARCHIVE ACCESS animated instrument panel](docs/console-archive.svg)
 
 - [`LANGUAGE.md`](LANGUAGE.md) — the language reference: lexical structure,
   values, scoping, operators, control flow, functions, memoization,
@@ -90,6 +100,8 @@ Agor is not a language GitHub Linguist knows, so the repository measures its own
 source distribution from the files Git tracks and renders it as SVG. The numbers
 below are generated — see [`analytics/generate.py`](analytics/generate.py) and
 the workflow in [`.github/workflows/language-stats.yml`](.github/workflows/language-stats.yml).
+
+![Telemetry receiver](docs/console-telemetry.svg)
 
 <!-- LANG_STATS_START -->
 ## Language Statistics
