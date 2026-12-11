@@ -7,9 +7,13 @@ import (
 	"io"
 	"math"
 	"math/big"
+	"os"
+	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"agor/internal/vm"
 )
@@ -192,6 +196,55 @@ func installModules(v *vm.VM) {
 	})})
 	v.RegisterBuiltin("json", jsonModule)
 
+	// Portable, read-only environment and path helpers.
+	osModule := vm.NewDict()
+	osFn := func(name string, minArgs, maxArgs int, fn func([]any) (any, error)) {
+		osModule.Set(name, &vm.Builtin{Name: "os."+name, Fn: arity("os."+name, minArgs, maxArgs, fn)})
+	}
+	osFn("getcwd", 0, 0, func(args []any) (any, error) { return os.Getwd() })
+	osFn("getenv", 1, 2, func(args []any) (any, error) {
+		key, ok := args[0].(string); if !ok { return nil, fmt.Errorf("os.getenv() name must be a string") }
+		value, exists := os.LookupEnv(key); if exists { return value, nil }
+		if len(args) == 2 { return args[1], nil }; return "", nil
+	})
+	osFn("listdir", 0, 1, func(args []any) (any, error) {
+		path := "."; if len(args) == 1 { p, ok := args[0].(string); if !ok { return nil, fmt.Errorf("os.listdir() path must be a string") }; path = p }
+		entries, err := os.ReadDir(path); if err != nil { return nil, err }
+		items := make([]any, len(entries)); for i, entry := range entries { items[i] = entry.Name() }; return &vm.List{Items: items}, nil
+	})
+	osFn("exists", 1, 1, func(args []any) (any, error) { p, ok := args[0].(string); if !ok { return nil, fmt.Errorf("os.exists() path must be a string") }; _, err := os.Stat(p); return err == nil, nil })
+	osFn("isfile", 1, 1, func(args []any) (any, error) { p, ok := args[0].(string); if !ok { return nil, fmt.Errorf("os.isfile() path must be a string") }; info, err := os.Stat(p); return err == nil && info.Mode().IsRegular(), nil })
+	osFn("isdir", 1, 1, func(args []any) (any, error) { p, ok := args[0].(string); if !ok { return nil, fmt.Errorf("os.isdir() path must be a string") }; info, err := os.Stat(p); return err == nil && info.IsDir(), nil })
+	v.RegisterBuiltin("os", osModule)
+
+	pathModule := vm.NewDict()
+	pathFn := func(name string, minArgs, maxArgs int, fn func([]any) (any, error)) { pathModule.Set(name, &vm.Builtin{Name: "pathlib."+name, Fn: arity("pathlib."+name, minArgs, maxArgs, fn)}) }
+	pathArg := func(name string, value any) (string, error) { p, ok := value.(string); if !ok { return "", fmt.Errorf("pathlib.%s() path must be a string", name) }; return p, nil }
+	pathFn("Path", 1, 1, func(args []any) (any, error) { p, err := pathArg("Path", args[0]); if err != nil { return nil, err }; return filepath.Clean(p), nil })
+	pathFn("name", 1, 1, func(args []any) (any, error) { p, err := pathArg("name", args[0]); if err != nil { return nil, err }; return filepath.Base(p), nil })
+	pathFn("parent", 1, 1, func(args []any) (any, error) { p, err := pathArg("parent", args[0]); if err != nil { return nil, err }; return filepath.Dir(p), nil })
+	pathFn("suffix", 1, 1, func(args []any) (any, error) { p, err := pathArg("suffix", args[0]); if err != nil { return nil, err }; return filepath.Ext(p), nil })
+	pathFn("stem", 1, 1, func(args []any) (any, error) { p, err := pathArg("stem", args[0]); if err != nil { return nil, err }; return strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)), nil })
+	pathFn("join", 1, -1, func(args []any) (any, error) { parts := make([]string, len(args)); for i, arg := range args { p, err := pathArg("join", arg); if err != nil { return nil, err }; parts[i] = p }; return filepath.Join(parts...), nil })
+	pathFn("exists", 1, 1, func(args []any) (any, error) { p, err := pathArg("exists", args[0]); if err != nil { return nil, err }; _, err = os.Stat(p); return err == nil, nil })
+	pathFn("is_file", 1, 1, func(args []any) (any, error) { p, err := pathArg("is_file", args[0]); if err != nil { return nil, err }; info, err := os.Stat(p); return err == nil && info.Mode().IsRegular(), nil })
+	pathFn("is_dir", 1, 1, func(args []any) (any, error) { p, err := pathArg("is_dir", args[0]); if err != nil { return nil, err }; info, err := os.Stat(p); return err == nil && info.IsDir(), nil })
+	v.RegisterBuiltin("pathlib", pathModule)
+
+	sysModule := vm.NewDict()
+	sysModule.Set("platform", runtime.GOOS); sysModule.Set("implementation", "Agor"); sysModule.Set("version", "0.x")
+	sysModule.Set("maxint", int64(9223372036854775807)); sysModule.Set("argv", &vm.List{Items: []any{}})
+	v.RegisterBuiltin("sys", sysModule)
+
+	dateModule := vm.NewDict()
+	dateModule.Set("now", &vm.Builtin{Name: "datetime.now", Fn: arity("datetime.now", 0, 0, func(args []any) (any, error) { return datetimeValue(time.Now(), true), nil })})
+	dateModule.Set("today", &vm.Builtin{Name: "datetime.today", Fn: arity("datetime.today", 0, 0, func(args []any) (any, error) { return datetimeValue(time.Now(), false), nil })})
+	dateModule.Set("from_timestamp", &vm.Builtin{Name: "datetime.from_timestamp", Fn: arity("datetime.from_timestamp", 1, 1, func(args []any) (any, error) {
+		seconds, err := numberArg("datetime.from_timestamp", args[0]); if err != nil { return nil, err }
+		return datetimeValue(time.Unix(0, int64(seconds*1e9)).Local(), true), nil
+	})})
+	v.RegisterBuiltin("datetime", dateModule)
+
 }
 
 func arity(name string, minArgs, maxArgs int, fn func([]any) (any, error)) func([]any) (any, error) {
@@ -281,4 +334,16 @@ func decodeJSON(decoder *json.Decoder) (any, error) {
 		}
 	}
 	return nil, fmt.Errorf("unsupported JSON token")
+}
+
+func datetimeValue(t time.Time, includeTime bool) *vm.Dict {
+	result := vm.NewDict()
+	result.Set("year", int64(t.Year())); result.Set("month", int64(t.Month())); result.Set("day", int64(t.Day()))
+	result.Set("weekday", int64(t.Weekday())); result.Set("unix", t.Unix())
+	result.Set("iso", t.Format("2006-01-02"))
+	if includeTime {
+		result.Set("hour", int64(t.Hour())); result.Set("minute", int64(t.Minute())); result.Set("second", int64(t.Second()))
+		result.Set("iso", t.Format(time.RFC3339Nano))
+	}
+	return result
 }
