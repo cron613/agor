@@ -333,6 +333,19 @@ func (c *checker) checkExpr(e ast.Expr, locals map[string]bool) {
 	case *ast.AttrExpr:
 		c.checkExpr(x.X, locals)
 		// x.Name is an attribute (e.g. "push"), not a variable reference.
+	case *ast.LambdaExpr:
+		lambdaLocals := map[string]bool{}
+		for name := range locals { lambdaLocals[name] = true }
+		seen := map[string]bool{}
+		for _, param := range x.Params {
+			if seen[param] {
+				line, col := x.Pos()
+				c.report(SeverityError, line, col, "duplicate parameter name %q in lambda", param)
+			}
+			seen[param] = true
+			lambdaLocals[param] = true
+		}
+		c.checkExpr(x.Body, lambdaLocals)
 	}
 }
 
