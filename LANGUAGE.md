@@ -297,7 +297,7 @@ The module API is documented in [stdlib/README.md](stdlib/README.md). These are 
 
 ## What Agor does *not* have
 
-No classes/objects, no modules or `import`, no exceptions/`try`/`catch` (a
+No classes/objects, no user-defined source modules or `import`, no exceptions/`try`/`catch` (a
 runtime error simply halts the program with a source line and message), no
 closures/lambdas, no string formatting beyond `+` concatenation and `str()`,
 no default or variadic function parameters.
