@@ -24,6 +24,7 @@ import (
 // This uses the existing attribute and call machinery; it does not add
 // source-level imports or pretend Agor already has a module loader.
 func installModules(v *vm.VM) {
+ installBits(v)
 	mathModule := vm.NewDict()
 	constants := map[string]float64{
 		"pi": math.Pi, "e": math.E, "tau": 2 * math.Pi,
