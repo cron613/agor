@@ -99,6 +99,7 @@ func (d *Dict) Len() int {
 
 type Function struct {
 	Proto *bytecode.FunctionProto
+	Captures []any
 
 	// cache holds memoized results for a `memo func`, keyed by memoKey(args)
 	// (see ops.go); nil until the first cacheable call. Guarded by mu since
@@ -279,7 +280,11 @@ func typeName(v any) string {
 		return "list"
 	case *Dict:
 		return "dict"
-	case *Function, *Builtin:
+	case *Function:
+		if v.Proto.Kind == "proc" { return "proc" }
+		if v.Proto.Kind == "lambda" { return "lambda" }
+		return "function"
+	case *Builtin:
 		return "function"
 	case *RangeVal:
 		return "range"
@@ -361,6 +366,8 @@ func ToDisplayString(v any) string {
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case *Function:
+		if x.Proto.Kind == "lambda" { return "<lambda>" }
+		if x.Proto.Kind == "proc" { return fmt.Sprintf("<proc %s>", x.Proto.Name) }
 		return fmt.Sprintf("<func %s>", x.Proto.Name)
 	case *Builtin:
 		return fmt.Sprintf("<builtin %s>", x.Name)
