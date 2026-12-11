@@ -726,7 +726,6 @@ func memoKey(args []any) (string, bool) {
 func storeTyped(types map[int32]string, slot int32, declaration string, value any) error {
  typ:=types[slot]
  if declaration!="" {
-  if typ!="" && typ!=declaration {return fmt.Errorf("cannot change declared type %s to %s",typ,declaration)}
   typ=declaration
  }
  if lo,hi,ok:=integerBounds(typ);ok {n,isInt:=value.(int64);if !isInt||n<lo||n>hi{return fmt.Errorf("expected %s integer in range [%d,%d]",typ,lo,hi)}} else if typ!="" && typ!="any" && declaredValueType(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}

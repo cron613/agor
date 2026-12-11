@@ -606,8 +606,13 @@ func (p *Parser) parseTypedDeclaration() (ast.Stmt,error) {
   if typ=="vector" {if _,e=p.expect(lexer.LBRACKET);e!=nil{return nil,e}; elem,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};if _,e=p.expect(lexer.RBRACKET);e!=nil{return nil,e};typ="vector["+elem.Literal+"]"}
   switch typ {case "i8","i16","i32","i64","u8","u16","u32","vector[int]","vector[float]","int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
  }
- if _,err=p.expect(lexer.ASSIGN);err!=nil{return nil,err}
- value,err:=p.parseExpr();if err!=nil{return nil,err}
+ var value ast.Expr
+ if p.check(lexer.NEWLINE) {
+  value=&ast.Ident{Base:ast.NewBase(id.Line,id.Col),Name:id.Literal}
+ } else {
+  if _,err=p.expect(lexer.ASSIGN);err!=nil{return nil,err}
+  value,err=p.parseExpr();if err!=nil{return nil,err}
+ }
  if _,err=p.expect(lexer.NEWLINE);err!=nil{return nil,err}
  return &ast.AssignStmt{Base:ast.NewBase(t.Line,t.Col),Target:&ast.Ident{Base:ast.NewBase(id.Line,id.Col),Name:id.Literal},Value:value,DeclaredType:typ},nil
 }
