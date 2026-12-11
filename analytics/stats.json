@@ -3,12 +3,12 @@
   "percentageBasis": "bytes",
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
-    "files": 68,
-    "bytes": 272280,
-    "codeLines": 8557,
-    "totalLines": 9418,
-    "blankLines": 861,
-    "commentLines": 558,
+    "files": 72,
+    "bytes": 286582,
+    "codeLines": 8926,
+    "totalLines": 9828,
+    "blankLines": 902,
+    "commentLines": 567,
     "languages": 7,
     "byCategory": {
       "benchmark": {
@@ -20,19 +20,19 @@
         "commentLines": 1
       },
       "implementation": {
-        "files": 38,
-        "bytes": 211820,
-        "codeLines": 6716,
-        "totalLines": 7316,
-        "blankLines": 600,
-        "commentLines": 523
+        "files": 39,
+        "bytes": 220834,
+        "codeLines": 6917,
+        "totalLines": 7532,
+        "blankLines": 615,
+        "commentLines": 532
       },
       "test": {
-        "files": 27,
-        "bytes": 59532,
-        "codeLines": 1800,
-        "totalLines": 2051,
-        "blankLines": 251,
+        "files": 30,
+        "bytes": 64820,
+        "codeLines": 1968,
+        "totalLines": 2245,
+        "blankLines": 277,
         "commentLines": 34
       }
     }
@@ -44,12 +44,12 @@
       "extensions": [
         ".go"
       ],
-      "files": 32,
-      "bytes": 200025,
-      "codeLines": 6706,
-      "totalLines": 7296,
-      "blankLines": 590,
-      "commentLines": 526,
+      "files": 35,
+      "bytes": 213757,
+      "codeLines": 7060,
+      "totalLines": 7687,
+      "blankLines": 627,
+      "commentLines": 532,
       "categories": {
         "benchmark": {
           "files": 1,
@@ -61,22 +61,22 @@
         },
         "implementation": {
           "files": 17,
-          "bytes": 163894,
-          "codeLines": 5421,
-          "totalLines": 5856,
-          "blankLines": 435,
-          "commentLines": 496
+          "bytes": 172338,
+          "codeLines": 5607,
+          "totalLines": 6053,
+          "blankLines": 446,
+          "commentLines": 502
         },
         "test": {
-          "files": 14,
-          "bytes": 35810,
-          "codeLines": 1267,
-          "totalLines": 1417,
-          "blankLines": 150,
+          "files": 17,
+          "bytes": 41098,
+          "codeLines": 1435,
+          "totalLines": 1611,
+          "blankLines": 176,
           "commentLines": 30
         }
       },
-      "percentage": 73.5
+      "percentage": 74.6
     },
     {
       "name": "Python",
@@ -116,7 +116,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 21.5
+      "percentage": 20.4
     },
     {
       "name": "Agor",
@@ -124,12 +124,12 @@
       "extensions": [
         ".agor"
       ],
-      "files": 17,
-      "bytes": 6492,
-      "codeLines": 212,
-      "totalLines": 250,
-      "blankLines": 38,
-      "commentLines": 22,
+      "files": 18,
+      "bytes": 7062,
+      "codeLines": 227,
+      "totalLines": 269,
+      "blankLines": 42,
+      "commentLines": 25,
       "categories": {
         "benchmark": {
           "files": 1,
@@ -140,12 +140,12 @@
           "commentLines": 1
         },
         "implementation": {
-          "files": 12,
-          "bytes": 5694,
-          "codeLines": 176,
-          "totalLines": 205,
-          "blankLines": 29,
-          "commentLines": 21
+          "files": 13,
+          "bytes": 6264,
+          "codeLines": 191,
+          "totalLines": 224,
+          "blankLines": 33,
+          "commentLines": 24
         },
         "test": {
           "files": 4,
@@ -156,7 +156,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 2.4
+      "percentage": 2.5
     },
     {
       "name": "HTML",
@@ -181,7 +181,7 @@
           "commentLines": 0
         }
       },
-      "percentage": 1.2
+      "percentage": 1.1
     },
     {
       "name": "TypeScript",
@@ -263,17 +263,17 @@
     }
   ],
   "agor": {
-    "files": 17,
-    "bytes": 6492,
-    "codeLines": 212,
-    "percentage": 2.4,
+    "files": 18,
+    "bytes": 7062,
+    "codeLines": 227,
+    "percentage": 2.5,
     "implementation": {
-      "files": 12,
-      "bytes": 5694,
-      "codeLines": 176,
-      "totalLines": 205,
-      "blankLines": 29,
-      "commentLines": 21
+      "files": 13,
+      "bytes": 6264,
+      "codeLines": 191,
+      "totalLines": 224,
+      "blankLines": 33,
+      "commentLines": 24
     },
     "test": {
       "files": 4,
