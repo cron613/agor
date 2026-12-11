@@ -125,6 +125,8 @@ func (p *Parser) parseStmt() (ast.Stmt, error) {
 	switch p.curType() {
 	case lexer.FUNC:
 		return p.parseFuncDecl(false)
+	case lexer.PROC:
+		return p.parseProcDecl()
 	case lexer.MEMO:
 		memoTok := p.advance()
 		if !p.check(lexer.FUNC) {
@@ -157,35 +159,36 @@ func (p *Parser) parseStmt() (ast.Stmt, error) {
 }
 
 func (p *Parser) parseFuncDecl(memo bool) (ast.Stmt, error) {
-	fn := p.advance() // FUNC
+	return p.parseNamedFunction(memo, false)
+}
+
+func (p *Parser) parseProcDecl() (ast.Stmt, error) {
+	return p.parseNamedFunction(false, true)
+}
+
+func (p *Parser) parseNamedFunction(memo, autoReturn bool) (ast.Stmt, error) {
+	fn := p.advance() // FUNC or PROC
 	name, err := p.expect(lexer.IDENT)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := p.expect(lexer.LPAREN); err != nil {
-		return nil, err
-	}
-	var params []string
-	if !p.check(lexer.RPAREN) {
-		for {
-			id, err := p.expect(lexer.IDENT)
-			if err != nil {
-				return nil, err
-			}
-			params = append(params, id.Literal)
-			if _, ok := p.accept(lexer.COMMA); !ok {
-				break
-			}
-		}
-	}
-	if _, err := p.expect(lexer.RPAREN); err != nil {
-		return nil, err
-	}
+	if err != nil { return nil, err }
+	if _, err := p.expect(lexer.LPAREN); err != nil { return nil, err }
+	params, err := p.parseParameters()
+	if err != nil { return nil, err }
+	if _, err := p.expect(lexer.RPAREN); err != nil { return nil, err }
 	body, err := p.parseBlock()
-	if err != nil {
-		return nil, err
+	if err != nil { return nil, err }
+	return &ast.FuncDecl{Base: ast.NewBase(fn.Line, fn.Col), Name: name.Literal, Params: params, Body: body, Memo: memo, AutoReturn: autoReturn}, nil
+}
+
+func (p *Parser) parseParameters() ([]string, error) {
+	var params []string
+	if p.check(lexer.RPAREN) { return params, nil }
+	for {
+		id, err := p.expect(lexer.IDENT)
+		if err != nil { return nil, err }
+		params = append(params, id.Literal)
+		if _, ok := p.accept(lexer.COMMA); !ok { break }
 	}
-	return &ast.FuncDecl{Base: ast.NewBase(fn.Line, fn.Col), Name: name.Literal, Params: params, Body: body, Memo: memo}, nil
+	return params, nil
 }
 
 func (p *Parser) parseIf() (ast.Stmt, error) {
@@ -512,6 +515,14 @@ func (p *Parser) parsePrimary() (ast.Expr, error) {
 	case lexer.IDENT:
 		p.advance()
 		return &ast.Ident{Name: t.Literal, Base: ast.NewBase(t.Line, t.Col)}, nil
+	case lexer.LAMBDA:
+		p.advance()
+		params, err := p.parseParameters()
+		if err != nil { return nil, err }
+		if _, err := p.expect(lexer.COLON); err != nil { return nil, err }
+		body, err := p.parseExpr()
+		if err != nil { return nil, err }
+		return &ast.LambdaExpr{Base: ast.NewBase(t.Line, t.Col), Params: params, Body: body}, nil
 	case lexer.LPAREN:
 		p.advance()
 		x, err := p.parseExpr()
