@@ -1,10 +1,13 @@
 package builtins
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"math"
 	"math/big"
 	"sort"
+	"strconv"
 
 	"agor/internal/vm"
 )
@@ -159,6 +162,24 @@ func installModules(v *vm.VM) {
 		})
 	}
 	v.RegisterBuiltin("statistics", stats)
+
+	jsonModule := vm.NewDict()
+	jsonModule.Set("dumps", &vm.Builtin{Name: "json.dumps", Fn: arity("json.dumps", 1, 1, func(args []any) (any, error) {
+		var out bytes.Buffer
+		if err := encodeJSON(&out, args[0]); err != nil { return nil, fmt.Errorf("json.dumps(): %w", err) }
+		return out.String(), nil
+	})})
+	jsonModule.Set("loads", &vm.Builtin{Name: "json.loads", Fn: arity("json.loads", 1, 1, func(args []any) (any, error) {
+		source, ok := args[0].(string)
+		if !ok { return nil, fmt.Errorf("json.loads() argument must be a string") }
+		decoder := json.NewDecoder(strings.NewReader(source))
+		decoder.UseNumber()
+		value, err := decodeJSON(decoder)
+		if err != nil { return nil, fmt.Errorf("json.loads(): %w", err) }
+		if _, err := decoder.Token(); err == nil { return nil, fmt.Errorf("json.loads(): unexpected trailing JSON data") }
+		return value, nil
+	})})
+	v.RegisterBuiltin("json", jsonModule)
 }
 
 func arity(name string, minArgs, maxArgs int, fn func([]any) (any, error)) func([]any) (any, error) {
@@ -186,4 +207,75 @@ func gcd64(a, b int64) int64 {
 	g := new(big.Int).GCD(nil, nil, x, y)
 	if !g.IsInt64() { return 0 }
 	return g.Int64()
+}
+
+
+// encodeJSON serializes only Agor's JSON-compatible values. Unsupported
+// runtime objects fail explicitly rather than being stringified silently.
+func encodeJSON(out *bytes.Buffer, value any) error {
+	switch x := value.(type) {
+	case nil: out.WriteString("null")
+	case bool: if x { out.WriteString("true") } else { out.WriteString("false") }
+	case int64: out.WriteString(strconv.FormatInt(x, 10))
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) { return fmt.Errorf("non-finite floats are not valid JSON") }
+		out.WriteString(strconv.FormatFloat(x, 'g', -1, 64))
+	case string:
+		encoded, _ := json.Marshal(x); out.Write(encoded)
+	case *vm.List:
+		out.WriteByte('[')
+		for i, item := range x.Snapshot() {
+			if i > 0 { out.WriteByte(',') }
+			if err := encodeJSON(out, item); err != nil { return err }
+		}
+		out.WriteByte(']')
+	case *vm.Dict:
+		out.WriteByte('{')
+		keys := x.Keys()
+		first := true
+		for _, key := range keys {
+			name, ok := key.(string)
+			if !ok { return fmt.Errorf("JSON object keys must be strings") }
+			value, _ := x.Get(key)
+			if !first { out.WriteByte(',') }; first = false
+			encoded, _ := json.Marshal(name); out.Write(encoded); out.WriteByte(':')
+			if err := encodeJSON(out, value); err != nil { return err }
+		}
+		out.WriteByte('}')
+	default:
+		return fmt.Errorf("value of type %s is not JSON serializable", vm.TypeName(value))
+	}
+	return nil
+}
+
+func decodeJSON(decoder *json.Decoder) (any, error) {
+	token, err := decoder.Token()
+	if err != nil { return nil, err }
+	switch x := token.(type) {
+	case nil: return nil, nil
+	case bool: return x, nil
+	case string: return x, nil
+	case json.Number:
+		if i, err := x.Int64(); err == nil { return i, nil }
+		f, err := x.Float64(); if err != nil { return nil, err }; return f, nil
+	case json.Delim:
+		switch x {
+		case '[':
+			items := []any{}
+			for decoder.More() { value, err := decodeJSON(decoder); if err != nil { return nil, err }; items = append(items, value) }
+			if _, err := decoder.Token(); err != nil { return nil, err }
+			return &vm.List{Items: items}, nil
+		case '{':
+			result := vm.NewDict()
+			for decoder.More() {
+				keyToken, err := decoder.Token(); if err != nil { return nil, err }
+				key, ok := keyToken.(string); if !ok { return nil, fmt.Errorf("object key is not a string") }
+				value, err := decodeJSON(decoder); if err != nil { return nil, err }
+				result.Set(key, value)
+			}
+			if _, err := decoder.Token(); err != nil { return nil, err }
+			return result, nil
+		}
+	}
+	return nil, fmt.Errorf("unsupported JSON token")
 }
