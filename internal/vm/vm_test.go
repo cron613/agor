@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"agor/internal/builtins"
+	"agor/internal/bytecode"
 	"agor/internal/compiler"
 	"agor/internal/parser"
 	"agor/internal/vm"
@@ -35,6 +36,55 @@ func expectOutput(t *testing.T, src, want string) {
 	got := runSrc(t, src)
 	if got != want {
 		t.Fatalf("src:\n%s\ngot:\n%q\nwant:\n%q", src, got, want)
+	}
+}
+
+func TestLambdaClosureSurvivesBytecodeSerialization(t *testing.T) {
+	src := `func make_adder(base):
+    return lambda value: base + value
+
+add = make_adder(40)
+print(add(2))
+`
+	prog, err := parser.Parse(src)
+	if err != nil { t.Fatalf("parse error: %v", err) }
+	chunk, err := compiler.Compile(prog)
+	if err != nil { t.Fatalf("compile error: %v", err) }
+	var encoded bytes.Buffer
+	if err := chunk.Write(&encoded); err != nil { t.Fatalf("serialize bytecode: %v", err) }
+	loaded, err := bytecode.Read(&encoded)
+	if err != nil { t.Fatalf("deserialize bytecode: %v", err) }
+	var out bytes.Buffer
+	v := vm.New()
+	builtins.Install(v, &out, strings.NewReader(""))
+	if err := v.Run(loaded); err != nil { t.Fatalf("run loaded bytecode: %v", err) }
+	if got, want := out.String(), "42\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestProcAndLambdaBytecodeMetadata(t *testing.T) {
+	prog, err := parser.Parse("proc add(x):\n    x + 1\nf = lambda y: y * 2\n")
+	if err != nil { t.Fatalf("parse error: %v", err) }
+	chunk, err := compiler.Compile(prog)
+	if err != nil { t.Fatalf("compile error: %v", err) }
+	var procFound, lambdaFound, closureOpcode bool
+	for _, value := range chunk.Constants {
+		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == bytecode.FunctionKindProc {
+			procFound = true
+			for _, instr := range proto.Chunk.Code {
+				if instr.Op == bytecode.OpReturn { break }
+			}
+		}
+		if proto, ok := value.(*bytecode.FunctionProto); ok && proto.Kind == bytecode.FunctionKindLambda {
+			lambdaFound = true
+		}
+	}
+	for _, instr := range chunk.Code {
+		if instr.Op == bytecode.OpMakeClosure { closureOpcode = true }
+	}
+	if !procFound || !lambdaFound || !closureOpcode {
+		t.Fatalf("missing bytecode metadata: proc=%v lambda=%v make_closure=%v", procFound, lambdaFound, closureOpcode)
 	}
 }
 

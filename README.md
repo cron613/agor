@@ -18,14 +18,16 @@ print(sum(wait_all(tasks)))
 
 ## Highlights
 
-- **Python-like syntax** — indentation-defined blocks, `func`, `for ... in`,
-  lists, dicts, and no static type system.
+- **Python-like syntax** — indentation-defined blocks, `func`, `proc`, `lambda`,
+  `for ... in`, lists, dicts, and no static type system.
 - **One execution path** — `agor run` compiles and executes in one process,
   while `agor build` / `agor exec` produce and consume `.agorc` bytecode files
   through the same VM.
 - **Static checking** — `agor check` reports every undefined name, arity
   mismatch, misplaced `break`/`continue` and unreachable statement in one pass,
   without compiling or running the program.
+- **Functions and closures** — named `func`, implicit-return `proc`, and first-class
+  `lambda` closures with lexical local-variable capture.
 - **Memoization and concurrency** — opt-in `memo func` caching, and `spawn` /
   `task.wait()` / `wait_all()` for parallel calls.
 - **Interactive REPL** — arrow-key history and Tab completion for keywords,

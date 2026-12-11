@@ -33,6 +33,8 @@ const (
 	CONTINUE
 	SPAWN
 	MEMO
+	PROC
+	LAMBDA
 
 	// operators / punctuation
 	PLUS
@@ -56,6 +58,8 @@ const (
 	COMMA
 	COLON
 	DOT
+	STATIC
+	DYNAMIC
 )
 
 var tokenNames = map[TokenType]string{
@@ -85,6 +89,8 @@ var tokenNames = map[TokenType]string{
 	CONTINUE: "CONTINUE",
 	SPAWN:    "SPAWN",
 	MEMO:     "MEMO",
+	PROC:     "PROC",
+	LAMBDA:   "LAMBDA",
 	PLUS:     "PLUS",
 	MINUS:    "MINUS",
 	STAR:     "STAR",
@@ -106,6 +112,7 @@ var tokenNames = map[TokenType]string{
 	COMMA:    "COMMA",
 	COLON:    "COLON",
 	DOT:      "DOT",
+	STATIC: "STATIC", DYNAMIC: "DYNAMIC",
 }
 
 func (t TokenType) String() string {
@@ -134,6 +141,9 @@ var keywords = map[string]TokenType{
 	"continue": CONTINUE,
 	"spawn":    SPAWN,
 	"memo":     MEMO,
+	"proc":     PROC,
+	"lambda":   LAMBDA,
+	"static": STATIC, "dynamic": DYNAMIC,
 }
 
 // LookupIdent returns the keyword TokenType for an identifier, or IDENT.

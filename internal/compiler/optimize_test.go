@@ -150,3 +150,26 @@ func TestFoldRecursesIntoFunctionBodies(t *testing.T) {
 		t.Fatal("expected to find f's FunctionProto in the constant pool")
 	}
 }
+
+func TestOptimizerRecursesIntoNestedLambdaPrototypes(t *testing.T) {
+	chunk := compileSrc(t, "f = lambda x: lambda y: (2 + 3) * x * y\n")
+	var inspect func(*bytecode.Chunk, int)
+	visited := 0
+	inspect = func(current *bytecode.Chunk, depth int) {
+		for _, instr := range current.Code {
+			if instr.Op == bytecode.OpAdd {
+				t.Fatalf("constant ADD survived optimization at lambda depth %d", depth)
+			}
+		}
+		for _, constant := range current.Constants {
+			if proto, ok := constant.(*bytecode.FunctionProto); ok {
+				visited++
+				inspect(proto.Chunk, depth+1)
+			}
+		}
+	}
+	inspect(chunk, 0)
+	if visited != 2 {
+		t.Fatalf("expected two nested lambda prototypes, visited %d", visited)
+	}
+}

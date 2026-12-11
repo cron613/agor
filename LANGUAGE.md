@@ -13,12 +13,12 @@ implemented — see `examples/` for complete runnable programs.
 
 - **Comments** start with `#` and run to end of line.
 - **Indentation is significant.** A block is opened by a trailing `:` on the
-  header line (`if ...:`, `func ...:`, `while ...:`, `for ...:`) and consists
+  header line (`if ...:`, `func ...:`, `proc ...:`, `while ...:`, `for ...:`) and consists
   of the following more-deeply-indented lines, exactly like Python.
 - Statements end at a newline; an expression may be split across multiple
   lines while inside unclosed `(`, `[`, or `{`.
 - Identifiers are `[A-Za-z_][A-Za-z0-9_]*`. Keywords (cannot be used as
-  identifiers): `func if elif else while for in return true false none and
+  identifiers): `func proc lambda if elif else while for in return true false none and
   or not break continue`.
 
 ## Values and types
@@ -33,7 +33,9 @@ implemented — see `examples/` for complete runnable programs.
 | `list` | `[1, 2, 3]` | ordered, heterogeneous, mutable |
 | `dict` | `{"a": 1, "b": 2}` | insertion-ordered keys; keys must be hashable (`int`, `float`, `string`, `bool`, `none`) |
 | `range` | `range(stop)`, `range(start, stop)`, `range(start, stop, step)` | lazily produced, mainly meant for `for ... in range(...)` |
-| function | `func name(...): ...` | first-class value; `type(f)` reports `"function"` |
+| function | `func name(...): ...` | named function with explicit `return`; first-class value |
+| proc | `proc name(...): ...` | named multi-statement callable; final bare expression is returned automatically; `type(p)` reports `"proc"` |
+| lambda | `lambda args: expression` | anonymous single-expression callable; `type(f)` reports `"lambda"` |
 
 `type(x)` returns a value's type name as a string; `str(x)` renders it the
 way `print` does.
@@ -99,7 +101,9 @@ for x in iterable:
 its characters), or a `range(...)`. `break` and `continue` behave as usual
 and are only valid inside `while`/`for`.
 
-## Functions
+## Functions, procedures, and lambdas
+
+A conventional `func` uses explicit return statements:
 
 ```agor
 func fib(n):
@@ -108,14 +112,51 @@ func fib(n):
     return fib(n - 1) + fib(n - 2)
 ```
 
-- Functions are declared with `func` and can only be declared at the top
-  level (no nested `func` inside another function).
-- `return` with no value (or falling off the end of the function body)
+A `proc` is a named, multi-statement callable. If its final statement is a
+bare expression, that expression is returned automatically. Explicit
+`return` remains available:
+
+```agor
+proc calculate_total(price, quantity):
+    subtotal = price * quantity
+    tax = subtotal * 0.1
+    subtotal + tax
+
+print(calculate_total(100, 3)) # 330.0
+```
+
+A `lambda` is an anonymous, single-expression callable. It can be stored,
+passed to another function, returned, and called like any other function:
+
+```agor
+double = lambda value: value * 2
+print(double(21))
+
+func make_multiplier(factor):
+    return lambda value: value * factor
+
+triple = make_multiplier(3)
+print(triple(14)) # 42
+```
+
+Lambda expressions capture enclosing function-local values when the lambda
+is created. Captures are by value: reassigning the original local later does
+not change the captured binding. Lists and dictionaries are reference values,
+so mutations to a captured collection remain visible. Global names are
+resolved through the normal global scope rather than captured.
+
+- `func`, `proc`, and `lambda` values are first-class and can be passed,
+  returned, stored, and spawned.
+- `func` and `proc` declarations are top-level only; nested named
+  declarations are not supported.
+- `return` with no value (or falling off the end) yields `none`.
+- A `proc` only performs implicit return when its final statement is a
+  bare expression. A final control-flow statement without explicit return
   yields `none`.
-- Calling with the wrong number of arguments is a runtime error — there are
+- Calling with the wrong number of arguments is a runtime error; there are
   no default/optional parameters or varargs.
-- Recursion is supported up to a depth of 3000 calls, beyond which it's a
-  catchable runtime error rather than a crash.
+- Recursion is supported up to a depth of 3000 calls.
+
 
 ## Memoization: `memo func`
 
@@ -301,7 +342,7 @@ The module API is documented in [stdlib/README.md](stdlib/README.md). These are 
 
 No classes/objects, no user-defined source modules or `import`, no exceptions/`try`/`catch` (a
 runtime error simply halts the program with a source line and message), no
-closures/lambdas, no string formatting beyond `+` concatenation and `str()`,
+no string formatting beyond `+` concatenation and `str()`,
 no default or variadic function parameters.
 
 ## Errors
