@@ -33,6 +33,8 @@ const (
 	CONTINUE
 	SPAWN
 	MEMO
+	PROC
+	LAMBDA
 
 	// operators / punctuation
 	PLUS
@@ -85,6 +87,8 @@ var tokenNames = map[TokenType]string{
 	CONTINUE: "CONTINUE",
 	SPAWN:    "SPAWN",
 	MEMO:     "MEMO",
+	PROC:     "PROC",
+	LAMBDA:   "LAMBDA",
 	PLUS:     "PLUS",
 	MINUS:    "MINUS",
 	STAR:     "STAR",
@@ -134,6 +138,8 @@ var keywords = map[string]TokenType{
 	"continue": CONTINUE,
 	"spawn":    SPAWN,
 	"memo":     MEMO,
+	"proc":     PROC,
+	"lambda":   LAMBDA,
 }
 
 // LookupIdent returns the keyword TokenType for an identifier, or IDENT.
