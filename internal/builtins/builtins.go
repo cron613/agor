@@ -53,6 +53,8 @@ func Install(v *vm.VM, out io.Writer, in io.Reader) {
 		}
 		switch x := args[0].(type) {
 		case *vm.Bitset:return int64(x.Len()),nil
+ case *vm.Buffer: return int64(x.Len()),nil
+ case *vm.Tensor: return int64(x.Len()),nil
  case *vm.Vector:
 			return int64(x.Len()),nil
 		case *vm.List:

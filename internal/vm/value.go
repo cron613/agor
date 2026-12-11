@@ -270,7 +270,9 @@ func TypeName(v any) string { return typeName(v) }
 func typeName(v any) string {
 	switch v.(type) {
  case *Bitset:return "bitset"
-	case *Storage: return v.(*Storage).kind
+	case *Buffer: return "buffer"
+ case *Tensor: return "tensor"
+ case *Storage: return v.(*Storage).kind
  case *Exact: return v.(*Exact).kind
  case *Vector: return "vector"
 	case nil:
@@ -343,6 +345,8 @@ func formatFloat(f float64) string {
 // ToDisplayString renders a value the way print() does.
 func ToDisplayString(v any) string {
 	switch x := v.(type) {
+ case *Buffer: return fmt.Sprintf("buffer(%d)",x.Len())
+ case *Tensor: return fmt.Sprintf("tensor(%v)",x.shape)
  case *Exact: return x.display()
  case *Storage: return "<"+x.kind+">"
  case *Bitset:return fmt.Sprintf("bitset(%d)",x.Len())
