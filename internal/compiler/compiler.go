@@ -156,6 +156,11 @@ func (c *Compiler) compileAssign(st *ast.AssignStmt) error {
 		if err := c.compileExpr(st.Value); err != nil {
 			return err
 		}
+		if st.DeclaredType != "" {
+			c.chunk.Emit(bytecode.OpConst,c.chunk.AddConstant(st.DeclaredType),line)
+			if slot,ok:=c.resolve(target.Name);ok {c.chunk.Emit(bytecode.OpDeclareLocal,slot,line)} else {c.chunk.Emit(bytecode.OpDeclareGlobal,c.globals.Intern(target.Name),line)}
+			return nil
+		}
 		if slot, ok := c.resolve(target.Name); ok {
 			c.chunk.Emit(bytecode.OpStoreLocal, slot, line)
 		} else {

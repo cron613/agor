@@ -26,6 +26,7 @@ func (e *RuntimeError) Error() string {
 }
 
 type frame struct {
+	declared map[int32]string
 	chunk      *bytecode.Chunk
 	ip         int
 	localsBase int // frame's locals live in vm.locals[localsBase : localsBase+NumLocals]
@@ -64,6 +65,7 @@ type VM struct {
 	MaxSteps int64
 
 	globals     []any
+	globalTypes map[int32]string
 	globalNames []string
 	builtins    map[string]any
 	stack       []any
@@ -114,6 +116,7 @@ func (vm *VM) newChild() *VM {
 	return &VM{
 		builtins:         vm.builtins,
 		globals:          vm.globals,
+		globalTypes: vm.globalTypes,
 		globalNames:      vm.globalNames,
 		globalsMu:        vm.globalsMu,
 		concurrent:       vm.concurrent,
@@ -187,6 +190,7 @@ func (vm *VM) growGlobals(names []string) {
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
 	vm.growGlobals(chunk.Globals)
+	if vm.globalTypes==nil {vm.globalTypes=make(map[int32]string)}
 	vm.frames = append(vm.frames[:0], frame{chunk: chunk})
 	vm.stack = vm.stack[:0]
 	vm.locals = vm.locals[:0]
@@ -266,19 +270,23 @@ func (vm *VM) loop() error {
 				return vm.rtErr(instr, fmt.Sprintf("undefined name '%s'", name))
 			}
 			vm.push(v)
-		case bytecode.OpStoreGlobal:
-			val := vm.pop()
-			if vm.concurrent.Load() {
-				vm.globalsMu.Lock()
-				vm.globals[instr.A] = val
-				vm.globalsMu.Unlock()
-			} else {
-				vm.globals[instr.A] = val
-			}
+		case bytecode.OpStoreGlobal, bytecode.OpDeclareGlobal:
+			typ:=""
+			if instr.Op==bytecode.OpDeclareGlobal {typ=vm.pop().(string)}
+			val:=vm.pop()
+			vm.globalsMu.Lock()
+			err:=storeTyped(vm.globalTypes,instr.A,typ,val)
+			if err==nil {vm.globals[instr.A]=val}
+			vm.globalsMu.Unlock()
+			if err!=nil{return vm.rtErr(instr,err.Error())}
 		case bytecode.OpLoadLocal:
 			vm.push(vm.locals[f.localsBase+int(instr.A)])
-		case bytecode.OpStoreLocal:
-			vm.locals[f.localsBase+int(instr.A)] = vm.pop()
+		case bytecode.OpStoreLocal, bytecode.OpDeclareLocal:
+			typ:=""
+			if instr.Op==bytecode.OpDeclareLocal {typ=vm.pop().(string);if f.declared==nil {f.declared=make(map[int32]string)}}
+			val:=vm.pop()
+			if err:=storeTyped(f.declared,instr.A,typ,val);err!=nil{return vm.rtErr(instr,err.Error())}
+			vm.locals[f.localsBase+int(instr.A)]=val
 
 		case bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod:
 			b := vm.pop()
@@ -667,4 +675,15 @@ func memoKey(args []any) (string, bool) {
 		}
 	}
 	return sb.String(), true
+}
+
+func storeTyped(types map[int32]string, slot int32, declaration string, value any) error {
+ typ:=types[slot]
+ if declaration!="" {
+  if typ!="" && typ!=declaration {return fmt.Errorf("cannot change declared type %s to %s",typ,declaration)}
+  typ=declaration
+ }
+ if typ!="" && typ!="any" && typeName(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}
+ if declaration!="" {types[slot]=typ}
+ return nil
 }

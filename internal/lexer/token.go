@@ -58,6 +58,8 @@ const (
 	COMMA
 	COLON
 	DOT
+	STATIC
+	DYNAMIC
 )
 
 var tokenNames = map[TokenType]string{
@@ -110,6 +112,7 @@ var tokenNames = map[TokenType]string{
 	COMMA:    "COMMA",
 	COLON:    "COLON",
 	DOT:      "DOT",
+	STATIC: "STATIC", DYNAMIC: "DYNAMIC",
 }
 
 func (t TokenType) String() string {
@@ -140,6 +143,7 @@ var keywords = map[string]TokenType{
 	"memo":     MEMO,
 	"proc":     PROC,
 	"lambda":   LAMBDA,
+	"static": STATIC, "dynamic": DYNAMIC,
 }
 
 // LookupIdent returns the keyword TokenType for an identifier, or IDENT.

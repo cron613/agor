@@ -35,6 +35,7 @@ type AssignStmt struct {
 	Base
 	Target Expr // Ident, IndexExpr
 	Value  Expr
+	DeclaredType string // empty for ordinary assignment; any for dynamic
 }
 
 type FuncDecl struct {

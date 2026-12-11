@@ -123,6 +123,8 @@ func (p *Parser) parseBlock() ([]ast.Stmt, error) {
 
 func (p *Parser) parseStmt() (ast.Stmt, error) {
 	switch p.curType() {
+	case lexer.STATIC, lexer.DYNAMIC:
+		return p.parseTypedDeclaration()
 	case lexer.FUNC:
 		return p.parseFuncDecl(false)
 	case lexer.PROC:
@@ -592,4 +594,19 @@ func (p *Parser) parsePrimary() (ast.Expr, error) {
 		return lit, nil
 	}
 	return nil, &Error{t.Line, t.Col, fmt.Sprintf("unexpected token %v (%q)", t.Type, t.Literal)}
+}
+
+func (p *Parser) parseTypedDeclaration() (ast.Stmt,error) {
+ t:=p.advance()
+ id,err:=p.expect(lexer.IDENT); if err!=nil{return nil,err}
+ typ:="any"
+ if t.Type==lexer.STATIC {
+  if _,err=p.expect(lexer.COLON);err!=nil{return nil,err}
+  name,e:=p.expect(lexer.IDENT);if e!=nil{return nil,e};typ=name.Literal
+  switch typ {case "int","float","bool","string","list","dict","function","proc","lambda","any": default:return nil,&Error{t.Line,t.Col,"unknown type "+typ}}
+ }
+ if _,err=p.expect(lexer.ASSIGN);err!=nil{return nil,err}
+ value,err:=p.parseExpr();if err!=nil{return nil,err}
+ if _,err=p.expect(lexer.NEWLINE);err!=nil{return nil,err}
+ return &ast.AssignStmt{Base:ast.NewBase(t.Line,t.Col),Target:&ast.Ident{Base:ast.NewBase(id.Line,id.Col),Name:id.Literal},Value:value,DeclaredType:typ},nil
 }

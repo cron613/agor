@@ -62,6 +62,8 @@ const (
 	// absolute jump target elsewhere in the chunk — unchanged.
 	OpNop
 	OpMakeClosure // A = FunctionProto constant; pops captured local values in proto capture order
+	OpDeclareGlobal
+	OpDeclareLocal
 )
 
 var opNames = map[Op]string{
@@ -78,7 +80,7 @@ var opNames = map[Op]string{
 	OpGetIndex: "GET_INDEX", OpSetIndex: "SET_INDEX", OpGetAttr: "GET_ATTR",
 	OpCall: "CALL", OpSpawn: "SPAWN", OpReturn: "RETURN", OpMakeFunction: "MAKE_FUNCTION",
 	OpGetIter: "GET_ITER", OpForIter: "FOR_ITER", OpHalt: "HALT",
-	OpNop: "NOP", OpMakeClosure: "MAKE_CLOSURE",
+	OpNop: "NOP", OpMakeClosure: "MAKE_CLOSURE", OpDeclareGlobal:"DECLARE_GLOBAL", OpDeclareLocal:"DECLARE_LOCAL",
 }
 
 func (op Op) String() string {
