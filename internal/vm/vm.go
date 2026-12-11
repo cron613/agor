@@ -409,6 +409,11 @@ func (vm *VM) loop() error {
 		case bytecode.OpMakeFunction:
 			proto := f.chunk.Constants[instr.A].(*bytecode.FunctionProto)
 			vm.push(&Function{Proto: proto})
+		case bytecode.OpMakeClosure:
+			proto := f.chunk.Constants[instr.A].(*bytecode.FunctionProto)
+			captures := make([]any, len(proto.CaptureSlots))
+			for i := len(captures)-1; i >= 0; i-- { captures[i] = vm.pop() }
+			vm.push(&Function{Proto: proto, Captures: captures})
 
 		case bytecode.OpCall:
 			if err := vm.doCall(int(instr.A), instr); err != nil {
@@ -532,6 +537,15 @@ func (vm *VM) doCall(argc int, instr bytecode.Instruction) error {
 		}
 		base := vm.growLocals(fn.Proto.NumLocals, argc)
 		copy(vm.locals[base:base+argc], vm.stack[argsStart:])
+		if len(fn.Captures) != len(fn.Proto.CaptureSlots) {
+			return vm.rtErr(instr, "invalid closure capture state")
+		}
+		for i, slot := range fn.Proto.CaptureSlots {
+			if slot < 0 || slot >= fn.Proto.NumLocals {
+				return vm.rtErr(instr, "invalid closure capture slot")
+			}
+			vm.locals[base+slot] = fn.Captures[i]
+		}
 		vm.stack = vm.stack[:calleeIdx]
 		vm.frames = append(vm.frames, frame{chunk: fn.Proto.Chunk, localsBase: base, memoTarget: memoTarget, memoKey: key})
 		return nil
