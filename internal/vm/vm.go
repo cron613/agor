@@ -21,6 +21,7 @@ type ErrorKind uint8
 const (
  ErrorRuntime ErrorKind = iota
  ErrorBurnout
+ ErrorLocalBudget
  ErrorHostLimit
  ErrorInternal
 )
@@ -74,6 +75,7 @@ type VM struct {
 	// budget instead of letting it loop forever. Zero means unlimited.
 	MaxSteps int64
  burnoutRemaining *atomic.Int64
+ localBudgets []*atomic.Int64
  steps *atomic.Int64
 
 	globals     []any
@@ -113,7 +115,7 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}},
+		builtins: map[string]any{"burnout": &Builtin{Name:"burnout",ContextFn:burnoutBuiltin}, "mia": &Builtin{Name:"mia",ContextFn:miaBuiltin}, "mia_inspect": &Builtin{Name:"mia_inspect",ContextFn:miaInspect}, "mia_lazy": &Builtin{Name:"mia_lazy",ContextFn:miaLazy}, "burnout_status": &Builtin{Name:"burnout_status",ContextFn:burnoutStatus}, "bounded": &Builtin{Name:"bounded",ContextFn:boundedBuiltin}},
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -135,6 +137,7 @@ func (vm *VM) newChild() *VM {
 		outstandingTasks: vm.outstandingTasks,
 		MaxSteps:         vm.MaxSteps,
  burnoutRemaining: vm.burnoutRemaining,
+ localBudgets: append([]*atomic.Int64(nil), vm.localBudgets...),
  steps: vm.steps,
 	}
 }
@@ -204,6 +207,7 @@ func (vm *VM) growGlobals(names []string) {
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
 	vm.burnoutRemaining = &atomic.Int64{}
+ vm.localBudgets = nil
  vm.steps = &atomic.Int64{}
  vm.growGlobals(chunk.Globals)
 	if vm.globalTypes==nil {vm.globalTypes=make(map[int32]string)}
@@ -250,6 +254,9 @@ func (vm *VM) loopUntil(depth int) error {
 		}
 		if !consumeBudget(vm.burnoutRemaining) {
  return &RuntimeError{Line:vm.currentLine(),Kind:ErrorBurnout,Msg:"BurnoutError: execution budget exhausted"}
+ }
+ for _, budget := range vm.localBudgets {
+ if !consumeBudget(budget) {return &RuntimeError{Kind:ErrorLocalBudget,Line:vm.currentLine(),Msg:"local execution budget exhausted"}}
  }
  instr := f.chunk.Code[f.ip]
 		f.ip++
@@ -818,4 +825,22 @@ func consumeBudget(b *atomic.Int64) bool {
 func (vm *VM) wrapError(instr bytecode.Instruction, err error) *RuntimeError {
  if r,ok:=err.(*RuntimeError);ok{return r}
  return vm.rtErr(instr,err.Error())
+}
+
+func boundedBuiltin(vm *VM, args []any) (any,error) {
+ if len(args)!=3{return nil,fmt.Errorf("bounded expects function, positive budget, fallback")}
+ fn, fallback := args[0], args[2]
+ n,ok:=args[1].(int64)
+ if !ok||n<=0{return nil,fmt.Errorf("bounded budget must be positive")}
+ b:=&atomic.Int64{}
+ b.Store(n)
+ vm.localBudgets=append(vm.localBudgets,b)
+ defer func(){vm.localBudgets=vm.localBudgets[:len(vm.localBudgets)-1]}()
+ value,err:=protectedCall(vm,fn)
+ if r,ok:=err.(*RuntimeError);ok&&r.Kind==ErrorLocalBudget&&b.Load()<0 {
+  // An exhausted outer scope must still propagate.
+  for _,outer:=range vm.localBudgets[:len(vm.localBudgets)-1]{if outer.Load()<0{return nil,err}}
+  return fallback,nil
+ }
+ return value,err
 }
