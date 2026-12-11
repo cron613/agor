@@ -24,6 +24,7 @@ const (
  ErrorLocalBudget
  ErrorHostLimit
  ErrorInternal
+ ErrorFloatDisabled
 )
 
 type RuntimeError struct {
@@ -74,6 +75,7 @@ type VM struct {
 	// for running untrusted or sandboxed Agor code under a hard execution
 	// budget instead of letting it loop forever. Zero means unlimited.
 	MaxSteps int64
+ DisableFloat bool
  burnoutRemaining *atomic.Int64
  localBudgets []*atomic.Int64
  steps *atomic.Int64
@@ -136,6 +138,7 @@ func (vm *VM) newChild() *VM {
 		concurrent:       vm.concurrent,
 		outstandingTasks: vm.outstandingTasks,
 		MaxSteps:         vm.MaxSteps,
+ DisableFloat: vm.DisableFloat,
  burnoutRemaining: vm.burnoutRemaining,
  localBudgets: append([]*atomic.Int64(nil), vm.localBudgets...),
  steps: vm.steps,
@@ -149,7 +152,12 @@ func (vm *VM) RegisterBuiltin(name string, value any) {
 	vm.builtins[name] = value
 }
 
-func (vm *VM) push(v any) { vm.stack = append(vm.stack, v) }
+func (vm *VM) push(v any) {
+ if vm.DisableFloat {
+  if _,ok:=v.(float64);ok {panic(&RuntimeError{Kind:ErrorFloatDisabled,Line:vm.currentLine(),Msg:"floating point disabled"})}
+ }
+ vm.stack = append(vm.stack,v)
+}
 
 func (vm *VM) pop() any {
 	v := vm.stack[len(vm.stack)-1]
@@ -206,6 +214,7 @@ func (vm *VM) growGlobals(names []string) {
 // what lets the REPL keep earlier definitions alive between inputs; the
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
+ if vm.DisableFloat {if err:=validateNoFloat(chunk,map[*bytecode.Chunk]bool{});err!=nil{return err}}
 	vm.burnoutRemaining = &atomic.Int64{}
  vm.localBudgets = nil
  vm.steps = &atomic.Int64{}
@@ -217,7 +226,7 @@ func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
 
 	defer func() {
 		if r := recover(); r != nil {
-			err = &RuntimeError{Line: vm.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}
+			if e,ok:=r.(*RuntimeError);ok{err=e}else{err = &RuntimeError{Line: vm.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}}
 		}
 	}()
 	return vm.loop()
@@ -645,7 +654,7 @@ func (vm *VM) doSpawn(argc int, instr bytecode.Instruction) error {
 		defer func() {
 			vm.outstandingTasks.Add(-1)
 			if r := recover(); r != nil {
-				task.err = &RuntimeError{Line: child.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}
+				if e,ok:=r.(*RuntimeError);ok{task.err=e}else{task.err = &RuntimeError{Line: child.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}}
 			}
 			close(task.done)
 		}()
@@ -843,4 +852,16 @@ func boundedBuiltin(vm *VM, args []any) (any,error) {
   return fallback,nil
  }
  return value,err
+}
+
+func validateNoFloat(c *bytecode.Chunk, seen map[*bytecode.Chunk]bool) error {
+ if c==nil||seen[c]{return nil}
+ seen[c]=true
+ for _,v:=range c.Constants {
+ switch x:=v.(type){
+ case float64:return &RuntimeError{Kind:ErrorFloatDisabled,Msg:"floating point constant disabled"}
+ case *bytecode.FunctionProto:if err:=validateNoFloat(x.Chunk,seen);err!=nil{return err}
+ }
+ }
+ return nil
 }

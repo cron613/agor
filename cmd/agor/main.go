@@ -78,6 +78,7 @@ func main() {
 func newVM(maxSteps int64) *vm.VM {
 	v := vm.New()
 	v.MaxSteps = maxSteps
+ v.DisableFloat = os.Getenv("AGOR_FLOATING_POINT") == "0"
 	builtins.Install(v, os.Stdout, os.Stdin)
 	return v
 }
