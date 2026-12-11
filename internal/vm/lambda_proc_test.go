@@ -62,3 +62,13 @@ print(task.wait())
 `
 	expectOutput(t, src, "42\n")
 }
+
+func TestNestedLambdaCapturesOuterParametersAndLocals(t *testing.T) {
+	src := `func build(base):
+    return lambda left: lambda right: base + left + right
+
+combine = build(100)(20)
+print(combine(3))
+`
+	expectOutput(t, src, "123\\n")
+}
