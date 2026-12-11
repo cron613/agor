@@ -1,0 +1,22 @@
+# Find, replace, and split text with regular expressions.
+sentence = "Agor version 12 supports 3 standard modules."
+versions = re.findall("[0-9]+", sentence)
+print("numbers:", versions)
+print("masked:", re.sub("[0-9]+", "#", sentence))
+
+match = re.search("version [0-9]+", sentence)
+if match != none:
+    print("match:", match["match"])
+    print("range:", match["start"], match["end"])
+
+# Count repeated values.
+events = ["compile", "run", "compile", "test", "run", "compile"]
+counts = collections.Counter(events)
+print("compile count:", counts.get("compile"))
+print("test count:", counts.get("test"))
+
+# deque currently provides a list-compatible snapshot.
+queue = collections.deque([1, 2])
+queue.push(3)
+print("queue:", queue)
+print("removed:", queue.pop())
