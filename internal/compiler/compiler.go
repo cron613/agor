@@ -190,20 +190,24 @@ func (c *Compiler) compileFuncDecl(fd *ast.FuncDecl) error {
 		return err
 	}
 	fnCompiler := &Compiler{chunk: bytecode.NewChunk(), locals: locals, globals: c.globals}
-	for _, s := range fd.Body {
-		if err := fnCompiler.compileStmt(s); err != nil {
-			return err
+	for i, s := range fd.Body {
+		if fd.AutoReturn && i == len(fd.Body)-1 {
+			if expr, ok := s.(*ast.ExprStmt); ok {
+				if err := fnCompiler.compileExpr(expr.X); err != nil { return err }
+				fnCompiler.chunk.Emit(bytecode.OpReturn, 0, line)
+				continue
+			}
 		}
+		if err := fnCompiler.compileStmt(s); err != nil { return err }
 	}
 	fnCompiler.chunk.Emit(bytecode.OpNone, 0, line)
 	fnCompiler.chunk.Emit(bytecode.OpReturn, 0, line)
 
+	kind := "function"
+	if fd.AutoReturn { kind = "proc" }
 	proto := &bytecode.FunctionProto{
-		Name:      fd.Name,
-		Params:    fd.Params,
-		NumLocals: len(locals),
-		Chunk:     fnCompiler.chunk,
-		Memo:      fd.Memo,
+		Name: fd.Name, Params: fd.Params, NumLocals: len(locals),
+		Chunk: fnCompiler.chunk, Memo: fd.Memo, Kind: kind,
 	}
 	constIdx := c.chunk.AddConstant(proto)
 	c.chunk.Emit(bytecode.OpMakeFunction, constIdx, line)
@@ -427,16 +431,70 @@ func (c *Compiler) compileExpr(e ast.Expr) error {
 		c.chunk.Emit(bytecode.OpGetIndex, 0, line)
 	case *ast.AttrExpr:
 		line, _ := x.Pos()
-		if err := c.compileExpr(x.X); err != nil {
-			return err
-		}
+		if err := c.compileExpr(x.X); err != nil { return err }
 		nameIdx := c.chunk.AddName(x.Name)
 		c.chunk.Emit(bytecode.OpGetAttr, nameIdx, line)
+	case *ast.LambdaExpr:
+		return c.compileLambda(x)
 	default:
 		line, col := e.Pos()
 		return &Error{line, col, fmt.Sprintf("unsupported expression %T", e)}
 	}
 	return nil
+}
+
+func (c *Compiler) compileLambda(expr *ast.LambdaExpr) error {
+	line, _ := expr.Pos()
+	seen := map[string]bool{}
+	for _, param := range expr.Params { seen[param] = true }
+	var free []string
+	collectExprNames(expr.Body, func(name string) {
+		if !seen[name] {
+			if _, local := c.resolve(name); local {
+				seen[name] = true
+				free = append(free, name)
+			}
+		}
+	})
+	locals := map[string]int32{}
+	for _, param := range expr.Params { if _, ok := locals[param]; !ok { locals[param] = int32(len(locals)) } }
+	captureSlots := make([]int, len(free))
+	for i, name := range free {
+		captureSlots[i] = len(locals)
+		locals[name] = int32(len(locals))
+		outerSlot, _ := c.resolve(name)
+		c.chunk.Emit(bytecode.OpLoadLocal, outerSlot, line)
+	}
+	fnCompiler := &Compiler{chunk: bytecode.NewChunk(), locals: locals, globals: c.globals}
+	if err := fnCompiler.compileExpr(expr.Body); err != nil { return err }
+	fnCompiler.chunk.Emit(bytecode.OpReturn, 0, line)
+	proto := &bytecode.FunctionProto{
+		Name: "<lambda>", Params: expr.Params, NumLocals: len(locals),
+		Chunk: fnCompiler.chunk, Kind: "lambda", CaptureSlots: captureSlots,
+	}
+	idx := c.chunk.AddConstant(proto)
+	c.chunk.Emit(bytecode.OpMakeClosure, idx, line)
+	return nil
+}
+
+func collectExprNames(expr ast.Expr, visit func(string)) {
+	switch x := expr.(type) {
+	case *ast.Ident: visit(x.Name)
+	case *ast.ListLit:
+		for _, item := range x.Elements { collectExprNames(item, visit) }
+	case *ast.DictLit:
+		for _, item := range x.Entries { collectExprNames(item.Key, visit); collectExprNames(item.Value, visit) }
+	case *ast.UnaryExpr: collectExprNames(x.X, visit)
+	case *ast.BinaryExpr: collectExprNames(x.Left, visit); collectExprNames(x.Right, visit)
+	case *ast.CallExpr:
+		collectExprNames(x.Callee, visit); for _, arg := range x.Args { collectExprNames(arg, visit) }
+	case *ast.IndexExpr: collectExprNames(x.X, visit); collectExprNames(x.Index, visit)
+	case *ast.AttrExpr: collectExprNames(x.X, visit)
+	case *ast.SpawnExpr: collectExprNames(x.Call, visit)
+	case *ast.LambdaExpr:
+		// Nested lambdas are handled by their own compiler pass; their free
+		// variables are not directly evaluated in the enclosing expression.
+	}
 }
 
 func (c *Compiler) compileBinary(x *ast.BinaryExpr) error {
