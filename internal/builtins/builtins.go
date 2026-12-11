@@ -343,6 +343,8 @@ func Install(v *vm.VM, out io.Writer, in io.Reader) {
 		}
 		return vm.TypeName(args[0]), nil
 	})
+
+	installModules(v)
 }
 
 // numericListArg validates the one-list input shared by native numeric

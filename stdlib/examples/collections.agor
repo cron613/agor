@@ -1,0 +1,16 @@
+# Lists.
+numbers = [10, 20, 30]
+numbers.push(40)
+print(numbers)
+last = numbers.pop()
+print("popped:", last)
+print("length:", len(numbers))
+
+# Dictionaries preserve insertion order.
+profile = {"name": "Agor", "year": 2026}
+profile.set("kind", "language")
+print(profile)
+print("name:", profile.get("name"))
+print("missing:", profile.get("missing", "not set"))
+print("keys:", profile.keys())
+print("entries:", len(profile))

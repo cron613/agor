@@ -283,9 +283,23 @@ for n in range(30, 36):
 print(sum(wait_all(tasks)))
 ```
 
+## Standard-library modules
+
+Agor currently exposes the `math`, `statistics`, `json`, `os`, `pathlib`, `sys`, `datetime`, `re`, `collections`, `string`, and `itertools` standard-library modules as runtime globals. They are accessed with attributes:
+
+```agor
+print(math.sqrt(81))
+print(math.pi)
+print(statistics.mean([10, 20, 30]))
+print(pathlib.name(pathlib.Path("src/main.go")))
+print(datetime.today()["iso"])
+```
+
+The module API is documented in [stdlib/README.md](stdlib/README.md). These are runtime-provided module values, not source files loaded with `import`. General-purpose source module imports are not implemented yet.
+
 ## What Agor does *not* have
 
-No classes/objects, no modules or `import`, no exceptions/`try`/`catch` (a
+No classes/objects, no user-defined source modules or `import`, no exceptions/`try`/`catch` (a
 runtime error simply halts the program with a source line and message), no
 closures/lambdas, no string formatting beyond `+` concatenation and `str()`,
 no default or variadic function parameters.

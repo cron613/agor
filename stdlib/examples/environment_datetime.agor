@@ -1,0 +1,21 @@
+# Read-only environment and filesystem inspection.
+print("working directory:", os.getcwd())
+print("platform:", sys.platform)
+print("implementation:", sys.implementation)
+
+home = os.getenv("HOME", "not set")
+print("home:", home)
+
+# Path manipulation currently uses plain strings.
+source = pathlib.Path("src/runtime/main.go")
+print("file:", pathlib.name(source))
+print("parent:", pathlib.parent(source))
+print("extension:", pathlib.suffix(source))
+print("stem:", pathlib.stem(source))
+
+# Date and time values are dictionaries.
+today = datetime.today()
+current = datetime.now()
+print("date:", today["iso"])
+print("time:", current["iso"])
+print("year:", today["year"])

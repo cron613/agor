@@ -1,0 +1,15 @@
+print("digits:", string.digits)
+print("letters:", string.ascii_letters)
+
+pairs = itertools.combinations(["red", "green", "blue"], 2)
+print("pairs:", pairs)
+
+orders = itertools.permutations([1, 2, 3], 2)
+print("orders:", orders)
+
+grid = itertools.product(["x", "y"], [1, 2])
+print("grid:", grid)
+
+joined = itertools.chain([1, 2], range(3, 5))
+print("joined:", joined)
+print("repeat:", itertools.repeat("Agor", 3))
