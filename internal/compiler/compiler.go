@@ -400,6 +400,7 @@ func (c *Compiler) compileExpr(e ast.Expr) error {
 			c.chunk.Emit(bytecode.OpNeg, 0, line)
 		case "not":
 			c.chunk.Emit(bytecode.OpNot, 0, line)
+ case "~": c.chunk.Emit(bytecode.OpBitNot,0,line)
 		}
 	case *ast.BinaryExpr:
 		return c.compileBinary(x)
@@ -540,6 +541,7 @@ func (c *Compiler) compileBinary(x *ast.BinaryExpr) error {
 		return err
 	}
 	ops := map[string]bytecode.Op{
+ "&":bytecode.OpBitAnd,"|":bytecode.OpBitOr,"^":bytecode.OpBitXor,"<<":bytecode.OpShl,">>":bytecode.OpShr,
 		"+": bytecode.OpAdd, "-": bytecode.OpSub, "*": bytecode.OpMul,
 		"/": bytecode.OpDiv, "%": bytecode.OpMod,
 		"==": bytecode.OpEq, "!=": bytecode.OpNeq,

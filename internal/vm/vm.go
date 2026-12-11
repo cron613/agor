@@ -313,7 +313,13 @@ func (vm *VM) loop() error {
 			}
 			vm.push(res)
 
-		case bytecode.OpNeg:
+		case bytecode.OpBitNot:
+ a,ok:=vm.pop().(int64);if !ok{return vm.rtErr(instr,"bitwise NOT requires int")};vm.push(^a)
+ case bytecode.OpBitAnd,bytecode.OpBitOr,bytecode.OpBitXor,bytecode.OpShl,bytecode.OpShr:
+ b,bok:=vm.pop().(int64);a,aok:=vm.pop().(int64);if !aok||!bok{return vm.rtErr(instr,"bitwise operators require int")}
+ switch instr.Op {case bytecode.OpBitAnd:vm.push(a&b);case bytecode.OpBitOr:vm.push(a|b);case bytecode.OpBitXor:vm.push(a^b);case bytecode.OpShl,bytecode.OpShr:
+ if b<0||b>=64{return vm.rtErr(instr,"shift count must be 0..63")};if instr.Op==bytecode.OpShl{vm.push(a<<uint(b))}else{vm.push(a>>uint(b))}}
+ case bytecode.OpNeg:
 			a := vm.pop()
 			switch x := a.(type) {
 			case int64:

@@ -60,9 +60,16 @@ const (
 	DOT
 	STATIC
 	DYNAMIC
+	BITAND
+	BITOR
+	BITXOR
+	BITNOT
+	SHL
+	SHR
 )
 
 var tokenNames = map[TokenType]string{
+ BITAND:"&", BITOR:"|", BITXOR:"^", BITNOT:"~", SHL:"<<", SHR:">>",
 	EOF:      "EOF",
 	NEWLINE:  "NEWLINE",
 	INDENT:   "INDENT",

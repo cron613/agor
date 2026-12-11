@@ -64,9 +64,16 @@ const (
 	OpMakeClosure // A = FunctionProto constant; pops captured local values in proto capture order
 	OpDeclareGlobal
 	OpDeclareLocal
+ OpBitAnd
+ OpBitOr
+ OpBitXor
+ OpBitNot
+ OpShl
+ OpShr
 )
 
 var opNames = map[Op]string{
+ OpBitAnd:"BIT_AND",OpBitOr:"BIT_OR",OpBitXor:"BIT_XOR",OpBitNot:"BIT_NOT",OpShl:"SHL",OpShr:"SHR",
 	OpConst: "CONST", OpNone: "NONE", OpTrue: "TRUE", OpFalse: "FALSE",
 	OpPop: "POP", OpDup: "DUP",
 	OpLoadGlobal: "LOAD_GLOBAL", OpStoreGlobal: "STORE_GLOBAL",

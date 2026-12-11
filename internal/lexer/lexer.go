@@ -213,6 +213,8 @@ func (l *Lexer) scanToken() error {
 	line, col := l.line, l.col
 	two := string(r) + string(l.peekAt(1))
 	switch two {
+ case "<<",">>":
+ l.advance();l.advance();t:=SHL;if two==">>"{t=SHR};l.emit(t,two,line,col);return nil
 	case "==":
 		l.advance()
 		l.advance()
@@ -236,6 +238,7 @@ func (l *Lexer) scanToken() error {
 	}
 
 	single := map[rune]TokenType{
+ '&':BITAND,'|':BITOR,'^':BITXOR,'~':BITNOT,
 		'+': PLUS, '-': MINUS, '*': STAR, '/': SLASH, '%': PERCENT,
 		'=': ASSIGN, '<': LT, '>': GT,
 		',': COMMA, ':': COLON, '.': DOT,
@@ -293,6 +296,7 @@ func (l *Lexer) scanNumber() error {
 	line, col := l.line, l.col
 	var sb strings.Builder
 	isFloat := false
+ if l.peek()=='0' && strings.ContainsRune("xXbBoO",l.peekAt(1)) && l.peekAt(1)!=0 {sb.WriteRune(l.advance());sb.WriteRune(l.advance());for isAlnum(l.peek()){sb.WriteRune(l.advance())};l.emit(INT,sb.String(),line,col);return nil}
 	for isDigit(l.peek()) {
 		sb.WriteRune(l.advance())
 	}

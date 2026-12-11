@@ -368,7 +368,7 @@ var cmpOps = map[lexer.TokenType]string{
 }
 
 func (p *Parser) parseComparison() (ast.Expr, error) {
-	left, err := p.parseAdditive()
+	left, err := p.parseBitOr()
 	if err != nil {
 		return nil, err
 	}
@@ -378,7 +378,7 @@ func (p *Parser) parseComparison() (ast.Expr, error) {
 			break
 		}
 		t := p.advance()
-		right, err := p.parseAdditive()
+		right, err := p.parseBitOr()
 		if err != nil {
 			return nil, err
 		}
@@ -425,13 +425,13 @@ func (p *Parser) parseMultiplicative() (ast.Expr, error) {
 }
 
 func (p *Parser) parseUnary() (ast.Expr, error) {
-	if p.check(lexer.MINUS) {
+	if p.check(lexer.MINUS) || p.check(lexer.BITNOT) {
 		t := p.advance()
 		x, err := p.parseUnary()
 		if err != nil {
 			return nil, err
 		}
-		return &ast.UnaryExpr{Op: "-", X: x, Base: ast.NewBase(t.Line, t.Col)}, nil
+		return &ast.UnaryExpr{Op: t.Literal, X: x, Base: ast.NewBase(t.Line, t.Col)}, nil
 	}
 	if p.check(lexer.SPAWN) {
 		t := p.advance()
@@ -502,7 +502,7 @@ func (p *Parser) parsePrimary() (ast.Expr, error) {
 	switch t.Type {
 	case lexer.INT:
 		p.advance()
-		v, err := strconv.ParseInt(t.Literal, 10, 64)
+		v, err := parseIntegerLiteral(t.Literal)
 		if err != nil {
 			return nil, &Error{t.Line, t.Col, "invalid integer literal"}
 		}
@@ -611,3 +611,14 @@ func (p *Parser) parseTypedDeclaration() (ast.Stmt,error) {
  if _,err=p.expect(lexer.NEWLINE);err!=nil{return nil,err}
  return &ast.AssignStmt{Base:ast.NewBase(t.Line,t.Col),Target:&ast.Ident{Base:ast.NewBase(id.Line,id.Col),Name:id.Literal},Value:value,DeclaredType:typ},nil
 }
+
+func (p *Parser) parseBitOr()(ast.Expr,error){return p.parseBitLevel(p.parseBitXor,lexer.BITOR)}
+func (p *Parser) parseBitXor()(ast.Expr,error){return p.parseBitLevel(p.parseBitAnd,lexer.BITXOR)}
+func (p *Parser) parseBitAnd()(ast.Expr,error){return p.parseBitLevel(p.parseShift,lexer.BITAND)}
+func (p *Parser) parseShift()(ast.Expr,error){return p.parseBitLevel(p.parseAdditive,lexer.SHL,lexer.SHR)}
+func (p *Parser) parseBitLevel(next func()(ast.Expr,error),ops ...lexer.TokenType)(ast.Expr,error){
+ left,e:=next();if e!=nil{return nil,e}
+ for {found:=false;for _,op:=range ops{if p.check(op){found=true;break}};if !found{return left,nil};t:=p.advance();right,e:=next();if e!=nil{return nil,e};left=&ast.BinaryExpr{Base:ast.NewBase(t.Line,t.Col),Op:t.Literal,Left:left,Right:right}}
+}
+
+func parseIntegerLiteral(s string)(int64,error){if len(s)>2&&s[0]=='0'{switch s[1]{case 'x','X','b','B','o','O':n,e:=strconv.ParseUint(s,0,64);return int64(n),e}};return strconv.ParseInt(s,10,64)}
