@@ -18,6 +18,7 @@ type FunctionProto struct {
 	// Memo marks a `memo func`: the VM caches results by argument tuple
 	// instead of re-running the body for a repeated call. See vm.Function.
 	Memo bool
+	Kind string
 	CaptureSlots []int // local slots initialized from a closure's captured values, in order
 }
 
