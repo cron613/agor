@@ -16,7 +16,17 @@ import (
 
 // RuntimeError is a failure raised while executing bytecode, with the
 // source line of the offending instruction attached.
+type ErrorKind uint8
+
+const (
+ ErrorRuntime ErrorKind = iota
+ ErrorBurnout
+ ErrorHostLimit
+ ErrorInternal
+)
+
 type RuntimeError struct {
+ Kind ErrorKind
 	Line int
 	Msg  string
 }
@@ -63,8 +73,8 @@ type VM struct {
 	// for running untrusted or sandboxed Agor code under a hard execution
 	// budget instead of letting it loop forever. Zero means unlimited.
 	MaxSteps int64
- burnoutRemaining int64
- steps int64
+ burnoutRemaining *atomic.Int64
+ steps *atomic.Int64
 
 	globals     []any
 	globalTypes map[int32]string
@@ -124,6 +134,8 @@ func (vm *VM) newChild() *VM {
 		concurrent:       vm.concurrent,
 		outstandingTasks: vm.outstandingTasks,
 		MaxSteps:         vm.MaxSteps,
+ burnoutRemaining: vm.burnoutRemaining,
+ steps: vm.steps,
 	}
 }
 
@@ -191,8 +203,8 @@ func (vm *VM) growGlobals(names []string) {
 // what lets the REPL keep earlier definitions alive between inputs; the
 // operand stack and call frames are always reset at the start of a run.
 func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
-	vm.burnoutRemaining=0
- vm.steps=0
+	vm.burnoutRemaining = &atomic.Int64{}
+ vm.steps = &atomic.Int64{}
  vm.growGlobals(chunk.Globals)
 	if vm.globalTypes==nil {vm.globalTypes=make(map[int32]string)}
 	vm.frames = append(vm.frames[:0], frame{chunk: chunk})
@@ -201,7 +213,7 @@ func (vm *VM) Run(chunk *bytecode.Chunk) (err error) {
 
 	defer func() {
 		if r := recover(); r != nil {
-			err = &RuntimeError{Line: vm.currentLine(), Msg: fmt.Sprintf("internal error: %v", r)}
+			err = &RuntimeError{Line: vm.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}
 		}
 	}()
 	return vm.loop()
@@ -225,9 +237,8 @@ func (vm *VM) loop() error {
 func (vm *VM) loopUntil(depth int) error {
  for len(vm.frames) > depth {
 		if vm.MaxSteps > 0 {
-			vm.steps++
-			if vm.steps > vm.MaxSteps {
-				return &RuntimeError{Line: vm.currentLine(), Msg: "execution step limit exceeded"}
+			if vm.steps.Add(1) > vm.MaxSteps {
+				return &RuntimeError{Line: vm.currentLine(), Kind: ErrorHostLimit, Msg: "execution step limit exceeded"}
 			}
 		}
 
@@ -237,8 +248,9 @@ func (vm *VM) loopUntil(depth int) error {
 			vm.frames = vm.frames[:len(vm.frames)-1]
 			continue
 		}
-		if vm.burnoutRemaining < 0 {return &RuntimeError{Line:vm.currentLine(),Msg:"BurnoutError: execution budget exhausted"}}
- if vm.burnoutRemaining > 0 {vm.burnoutRemaining--;if vm.burnoutRemaining==0{vm.burnoutRemaining=-1}}
+		if !consumeBudget(vm.burnoutRemaining) {
+ return &RuntimeError{Line:vm.currentLine(),Kind:ErrorBurnout,Msg:"BurnoutError: execution budget exhausted"}
+ }
  instr := f.chunk.Code[f.ip]
 		f.ip++
 
@@ -318,7 +330,7 @@ func (vm *VM) loopUntil(depth int) error {
 				res, err = binaryArith(instr.Op, a, b)
 			}
 			if err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 			vm.push(res)
 
@@ -361,7 +373,7 @@ func (vm *VM) loopUntil(depth int) error {
 			}
 			res, err := compare(instr.Op, a, b)
 			if err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 			vm.push(res)
 
@@ -412,7 +424,7 @@ func (vm *VM) loopUntil(depth int) error {
 			container := vm.pop()
 			v, err := getIndex(container, idx)
 			if err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 			vm.push(v)
 		case bytecode.OpSetIndex:
@@ -420,14 +432,14 @@ func (vm *VM) loopUntil(depth int) error {
 			idx := vm.pop()
 			container := vm.pop()
 			if err := setIndex(container, idx, val); err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 		case bytecode.OpGetAttr:
 			name := f.chunk.Names[instr.A]
 			obj := vm.pop()
 			v, err := getAttr(obj, name)
 			if err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 			vm.push(v)
 
@@ -470,7 +482,7 @@ func (vm *VM) loopUntil(depth int) error {
 			v := vm.pop()
 			it, err := getIterator(v)
 			if err != nil {
-				return vm.rtErr(instr, err.Error())
+				return vm.wrapError(instr, err)
 			}
 			vm.push(it)
 		case bytecode.OpForIter:
@@ -482,7 +494,7 @@ func (vm *VM) loopUntil(depth int) error {
 			}
 
 		default:
-			return vm.rtErr(instr, fmt.Sprintf("unimplemented opcode %v", instr.Op))
+			return &RuntimeError{Line:int(instr.Line),Kind:ErrorInternal,Msg:fmt.Sprintf("unimplemented opcode %v", instr.Op)}
 		}
 	}
 	return nil
@@ -534,7 +546,7 @@ func (vm *VM) doCall(argc int, instr bytecode.Instruction) error {
  if fn.ContextFn!=nil {res,err=fn.ContextFn(vm,args)}else{res,err=fn.Fn(args)}
 		vm.stack = vm.stack[:calleeIdx]
 		if err != nil {
-			return vm.rtErr(instr, err.Error())
+			return vm.wrapError(instr, err)
 		}
 		vm.push(res)
 		return nil
@@ -626,7 +638,7 @@ func (vm *VM) doSpawn(argc int, instr bytecode.Instruction) error {
 		defer func() {
 			vm.outstandingTasks.Add(-1)
 			if r := recover(); r != nil {
-				task.err = &RuntimeError{Line: child.currentLine(), Msg: fmt.Sprintf("internal error: %v", r)}
+				task.err = &RuntimeError{Line: child.currentLine(), Kind: ErrorInternal, Msg: fmt.Sprintf("internal error: %v", r)}
 			}
 			close(task.done)
 		}()
@@ -709,10 +721,10 @@ func storeTyped(types map[int32]string, slot int32, declaration string, value an
 func integerBounds(t string)(int64,int64,bool){switch t{case "i8":return -128,127,true;case "i16":return -32768,32767,true;case "i32":return -2147483648,2147483647,true;case "i64":return -1<<63,1<<63-1,true;case "u8":return 0,255,true;case "u16":return 0,65535,true;case "u32":return 0,4294967295,true};return 0,0,false}
 
 func burnoutBuiltin(vm *VM,args []any)(any,error){
- if len(args)==0 {if vm.burnoutRemaining<0{return int64(0),nil};return vm.burnoutRemaining,nil}
+ if len(args)==0 {n:=vm.burnoutRemaining.Load();if n<0{return int64(0),nil};return n,nil}
  if len(args)!=1{return nil,fmt.Errorf("burnout expects zero or one argument")}
  n,ok:=args[0].(int64);if !ok||n<0{return nil,fmt.Errorf("burnout budget must be a nonnegative integer")}
- vm.burnoutRemaining=n
+ vm.burnoutRemaining.Store(n)
  return nil,nil
 }
 
@@ -726,9 +738,24 @@ func miaBuiltin(vm *VM,args []any)(any,error){
  if err==nil{err=vm.loopUntil(depth)}
  if err!=nil{
  vm.frames=vm.frames[:depth];vm.locals=vm.locals[:localBase];vm.stack=vm.stack[:stackBase]
- if r,ok:=err.(*RuntimeError);ok && r.Msg!="execution step limit exceeded" && !strings.HasPrefix(r.Msg,"BurnoutError:") && !strings.HasPrefix(r.Msg,"unimplemented opcode") && !strings.HasPrefix(r.Msg,"internal error:"){return fallback,nil}
+ if r,ok:=err.(*RuntimeError);ok && r.Kind==ErrorRuntime{return fallback,nil}
  return nil,err
  }
  if len(vm.stack)!=stackBase+1{return nil,fmt.Errorf("invalid protected call stack")}
  return vm.pop(),nil
+}
+
+func consumeBudget(b *atomic.Int64) bool {
+ for {
+  n:=b.Load()
+  if n<0{return false}
+  if n==0{return true}
+  next:=n-1
+  if next==0{next=-1}
+  if b.CompareAndSwap(n,next){return true}
+ }
+}
+func (vm *VM) wrapError(instr bytecode.Instruction, err error) *RuntimeError {
+ if r,ok:=err.(*RuntimeError);ok{return r}
+ return vm.rtErr(instr,err.Error())
 }
