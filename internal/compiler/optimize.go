@@ -88,7 +88,9 @@ func foldConstants(c *bytecode.Chunk) bool {
 				changed = true
 				continue
 			}
-		} else if code[j].Op == bytecode.OpNeg {
+		} else if code[j].Op == bytecode.OpBitNot {
+ if x,ok:=c.Constants[code[i].A].(int64);ok {replaceWithConst(c,code,i,j,^x);changed=true}
+ } else if code[j].Op == bytecode.OpNeg {
 			if negated, ok := foldNeg(c.Constants[code[i].A]); ok {
 				idx := c.AddConstant(negated)
 				code[i] = bytecode.Instruction{Op: bytecode.OpConst, A: idx, Line: code[i].Line}
@@ -125,6 +127,9 @@ func replaceWithBool(code []bytecode.Instruction, first, last int, v bool) {
 }
 
 func foldBinary(op bytecode.Op, a, b any) (any, bool) {
+ switch op {case bytecode.OpBitAnd,bytecode.OpBitOr,bytecode.OpBitXor,bytecode.OpShl,bytecode.OpShr:
+ x,xok:=a.(int64);y,yok:=b.(int64);if !xok||!yok{return nil,false};switch op {case bytecode.OpBitAnd:return x&y,true;case bytecode.OpBitOr:return x|y,true;case bytecode.OpBitXor:return x^y,true};if y<0||y>=64{return nil,false};if op==bytecode.OpShl{return x<<uint(y),true};return x>>uint(y),true
+ }
 	switch op {
 	case bytecode.OpAdd, bytecode.OpSub, bytecode.OpMul, bytecode.OpDiv, bytecode.OpMod:
 	default:
