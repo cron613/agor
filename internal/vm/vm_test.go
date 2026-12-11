@@ -57,13 +57,13 @@ print(add(2))
 	v := vm.New()
 	builtins.Install(v, &out, strings.NewReader(""))
 	if err := v.Run(loaded); err != nil { t.Fatalf("run loaded bytecode: %v", err) }
-	if got, want := out.String(), "42\\n"; got != want {
+	if got, want := out.String(), "42\n"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 
 func TestProcAndLambdaBytecodeMetadata(t *testing.T) {
-	prog, err := parser.Parse("proc add(x):\\n    x + 1\\nf = lambda y: y * 2\\n")
+	prog, err := parser.Parse("proc add(x):\n    x + 1\nf = lambda y: y * 2\n")
 	if err != nil { t.Fatalf("parse error: %v", err) }
 	chunk, err := compiler.Compile(prog)
 	if err != nil { t.Fatalf("compile error: %v", err) }
