@@ -37,9 +37,21 @@ func installModules(v *vm.VM) {
 		"asin": math.Asin, "acos": math.Acos, "atan": math.Atan,
 		"sinh": math.Sinh, "cosh": math.Cosh, "tanh": math.Tanh,
 		"exp": math.Exp, "log10": math.Log10, "log2": math.Log2,
-		"floor": math.Floor, "ceil": math.Ceil, "trunc": math.Trunc,
 		"fabs": math.Abs,
 	} { unary(name, fn) }
+	for name, fn := range map[string]func(float64) float64{
+		"floor": math.Floor, "ceil": math.Ceil, "trunc": math.Trunc,
+	} {
+		name, fn := name, fn
+		add(name, 1, 1, func(args []any) (any, error) {
+			x, err := numberArg("math."+name, args[0]); if err != nil { return nil, err }
+			rounded := fn(x)
+			if math.IsNaN(rounded) || math.IsInf(rounded, 0) || rounded >= 9223372036854775808.0 || rounded < -9223372036854775808.0 {
+				return nil, fmt.Errorf("math.%s() result out of int64 range", name)
+			}
+			return int64(rounded), nil
+		})
+	}
 	add("log", 1, 2, func(args []any) (any, error) {
 		x, err := numberArg("math.log", args[0]); if err != nil { return nil, err }
 		if len(args) == 1 { return math.Log(x), nil }
