@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"agor/internal/builtins"\n\t"agor/internal/bytecode"
+	"agor/internal/builtins"
+	"agor/internal/bytecode"
 	"agor/internal/compiler"
 	"agor/internal/parser"
 	"agor/internal/vm"
