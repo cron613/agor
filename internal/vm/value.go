@@ -281,8 +281,8 @@ func typeName(v any) string {
 	case *Dict:
 		return "dict"
 	case *Function:
-		if x := v.(*Function); x.Proto.Kind == "proc" { return "proc" }
-		if x := v.(*Function); x.Proto.Kind == "lambda" { return "lambda" }
+		if x := v.(*Function); x.Proto.Kind == bytecode.FunctionKindProc { return "proc" }
+		if x := v.(*Function); x.Proto.Kind == bytecode.FunctionKindLambda { return "lambda" }
 		return "function"
 	case *Builtin:
 		return "function"
