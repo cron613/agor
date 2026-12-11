@@ -303,6 +303,80 @@ func installModules(v *vm.VM) {
 	})})
 	v.RegisterBuiltin("collections", collectionsModule)
 
+	stringModule := vm.NewDict()
+	stringModule.Set("ascii_lowercase", "abcdefghijklmnopqrstuvwxyz")
+	stringModule.Set("ascii_uppercase", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	stringModule.Set("ascii_letters", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	stringModule.Set("digits", "0123456789")
+	stringModule.Set("hexdigits", "0123456789abcdefABCDEF")
+	stringModule.Set("octdigits", "01234567")
+	stringModule.Set("punctuation", "!\\\"#$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~")
+	stringModule.Set("whitespace", " \\t\\n\\r\\v\\f")
+	stringModule.Set("printable", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\\\"#$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~ \\t\\n\\r\\v\\f")
+	v.RegisterBuiltin("string", stringModule)
+
+	itertoolsModule := vm.NewDict()
+	sequenceValues := func(name string, value any) ([]any, error) {
+		switch x := value.(type) {
+		case *vm.List:
+			return x.Snapshot(), nil
+		case string:
+			runes := []rune(x); values := make([]any, len(runes)); for i, r := range runes { values[i] = string(r) }; return values, nil
+		default:
+			return nil, fmt.Errorf("itertools.%s() argument must be a list or string", name)
+		}
+	}
+	const maxMaterialized = 100000
+	itertoolsModule.Set("chain", &vm.Builtin{Name: "itertools.chain", Fn: func(args []any) (any, error) {
+		result := make([]any, 0)
+		for _, arg := range args {
+			values, err := sequenceValues("chain", arg); if err != nil { return nil, err }
+			if len(result)+len(values) > maxMaterialized { return nil, fmt.Errorf("itertools.chain() result exceeds %d items", maxMaterialized) }
+			result = append(result, values...)
+		}
+		return &vm.List{Items: result}, nil
+	}})
+	itertoolsModule.Set("repeat", &vm.Builtin{Name: "itertools.repeat", Fn: arity("itertools.repeat", 2, 2, func(args []any) (any, error) {
+		n, ok := args[1].(int64); if !ok || n < 0 || n > maxMaterialized { return nil, fmt.Errorf("itertools.repeat() count must be between 0 and %d", maxMaterialized) }
+		items := make([]any, int(n)); for i := range items { items[i] = args[0] }; return &vm.List{Items: items}, nil
+	})})
+	itertoolsModule.Set("combinations", &vm.Builtin{Name: "itertools.combinations", Fn: arity("itertools.combinations", 2, 2, func(args []any) (any, error) {
+		values, err := sequenceValues("combinations", args[0]); if err != nil { return nil, err }
+		r, ok := args[1].(int64); if !ok || r < 0 || r > int64(len(values)) { return nil, fmt.Errorf("itertools.combinations() r must be between 0 and sequence length") }
+		if combinationCount(len(values), int(r)).Cmp(big.NewInt(maxMaterialized)) > 0 { return nil, fmt.Errorf("itertools.combinations() result exceeds %d items", maxMaterialized) }
+		result := make([]any, 0)
+		var build func(int, []any)
+		build = func(start int, current []any) {
+			if len(current) == int(r) { result = append(result, &vm.List{Items: append([]any(nil), current...)}); return }
+			need := int(r)-len(current)
+			for i:=start; i<=len(values)-need; i++ { build(i+1, append(current, values[i])) }
+		}
+		build(0, nil); return &vm.List{Items: result}, nil
+	})})
+	itertoolsModule.Set("permutations", &vm.Builtin{Name: "itertools.permutations", Fn: arity("itertools.permutations", 1, 2, func(args []any) (any, error) {
+		values, err := sequenceValues("permutations", args[0]); if err != nil { return nil, err }
+		r := len(values); if len(args)==2 { n, ok := args[1].(int64); if !ok || n < 0 || n > int64(len(values)) { return nil, fmt.Errorf("itertools.permutations() r must be between 0 and sequence length") }; r=int(n) }
+		if permutationCount(len(values), r).Cmp(big.NewInt(maxMaterialized)) > 0 { return nil, fmt.Errorf("itertools.permutations() result exceeds %d items", maxMaterialized) }
+		result := make([]any, 0); used := make([]bool, len(values))
+		var build func([]any)
+		build = func(current []any) {
+			if len(current)==r { result=append(result,&vm.List{Items:append([]any(nil),current...)}); return }
+			for i,value := range values { if used[i] { continue }; used[i]=true; build(append(current,value)); used[i]=false }
+		}
+		build(nil); return &vm.List{Items:result},nil
+	})})
+	itertoolsModule.Set("product", &vm.Builtin{Name: "itertools.product", Fn: func(args []any) (any, error) {
+		sets:=make([][]any,len(args)); count:=big.NewInt(1)
+		for i,arg:=range args { values,err:=sequenceValues("product",arg); if err!=nil{return nil,err}; sets[i]=values; count.Mul(count,big.NewInt(int64(len(values)))) }
+		if count.Cmp(big.NewInt(maxMaterialized))>0{return nil,fmt.Errorf("itertools.product() result exceeds %d items",maxMaterialized)}
+		if len(args)==0{return &vm.List{Items:[]any{&vm.List{Items:[]any{}}}},nil}
+		result:=make([]any,0,count.Int64())
+		var build func(int,[]any)
+		build=func(depth int,current []any){if depth==len(sets){result=append(result,&vm.List{Items:append([]any(nil),current...)});return};for _,value:=range sets[depth]{build(depth+1,append(current,value))}}
+		build(0,nil);return &vm.List{Items:result},nil
+	}})
+	v.RegisterBuiltin("itertools", itertoolsModule)
+
 }
 
 func arity(name string, minArgs, maxArgs int, fn func([]any) (any, error)) func([]any) (any, error) {
@@ -413,4 +487,17 @@ func isHashableValue(value any) bool {
 	default:
 		return false
 	}
+}
+
+func combinationCount(n, r int) *big.Int {
+	if r > n-r { r = n-r }
+	result := big.NewInt(1)
+	for i:=1;i<=r;i++ { result.Mul(result,big.NewInt(int64(n-r+i))); result.Div(result,big.NewInt(int64(i))) }
+	return result
+}
+
+func permutationCount(n, r int) *big.Int {
+	result := big.NewInt(1)
+	for i:=0;i<r;i++ { result.Mul(result,big.NewInt(int64(n-i))) }
+	return result
 }
