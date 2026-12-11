@@ -248,7 +248,7 @@ func parseExecutionArgs(command string, args []string) (file string, maxSteps in
 // candidate list; replCompleter adds whatever globals exist in the
 // session so far on top of these.
 var replKeywords = []string{
-	"func", "if", "elif", "else", "while", "for", "in", "return",
+	"func", "proc", "lambda", "if", "elif", "else", "while", "for", "in", "return",
 	"true", "false", "none", "and", "or", "not", "break", "continue",
 	"spawn", "memo",
 }
