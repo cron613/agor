@@ -1,0 +1,64 @@
+name: Language statistics
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "README.md"
+      - "docs/language-stats.svg"
+      - "docs/language-stats-dark.svg"
+      - "docs/agor-badge.svg"
+      - "analytics/stats.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: language-stats-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  statistics:
+    name: Measure and publish
+    if: ${{ !contains(github.event.head_commit.message || '', '[skip ci]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run Go test suite
+        run: go test ./...
+
+      - name: Run analytics tests
+        run: python3 -m unittest discover -s analytics/tests -t analytics -v
+
+      - name: Regenerate language statistics
+        run: python3 analytics/generate.py
+
+      - name: Commit updated statistics
+        run: |
+          set -eu
+          git add README.md docs/language-stats.svg docs/language-stats-dark.svg \
+            docs/agor-badge.svg analytics/stats.json
+          if git diff --cached --quiet; then
+            echo "Language statistics are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update language statistics [skip ci]"
+          git push
