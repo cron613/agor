@@ -283,6 +283,18 @@ for n in range(30, 36):
 print(sum(wait_all(tasks)))
 ```
 
+## Standard-library modules
+
+Agor currently exposes the `math` and `statistics` standard-library modules as runtime globals. They are accessed with attributes:
+
+```agor
+print(math.sqrt(81))
+print(math.pi)
+print(statistics.mean([10, 20, 30]))
+```
+
+The module API is documented in [stdlib/README.md](stdlib/README.md). These are runtime-provided module values, not source files loaded with `import`. General-purpose source module imports are not implemented yet.
+
 ## What Agor does *not* have
 
 No classes/objects, no modules or `import`, no exceptions/`try`/`catch` (a
