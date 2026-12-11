@@ -10,6 +10,14 @@ import (
 
 // FunctionProto is the compiled form of a function: its own instruction
 // chunk plus enough metadata for the VM to set up a call frame.
+type FunctionKind uint8
+
+const (
+	FunctionKindFunc FunctionKind = iota
+	FunctionKindProc
+	FunctionKindLambda
+)
+
 type FunctionProto struct {
 	Name      string
 	Params    []string
@@ -18,7 +26,7 @@ type FunctionProto struct {
 	// Memo marks a `memo func`: the VM caches results by argument tuple
 	// instead of re-running the body for a repeated call. See vm.Function.
 	Memo bool
-	Kind string
+	Kind FunctionKind
 	CaptureSlots []int // local slots initialized from a closure's captured values, in order
 }
 
