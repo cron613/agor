@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="212" height="28" viewBox="0 0 212 28" role="img" aria-label="Agor 0.9% · 84 lines" font-family="-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Helvetica,Arial,sans-serif">
-<title>Agor language: Agor 0.9% · 84 lines</title>
-<clipPath id="badge-clip"><rect width="212" height="28" rx="6"/></clipPath>
+<svg xmlns="http://www.w3.org/2000/svg" width="218" height="28" viewBox="0 0 218 28" role="img" aria-label="Agor 2.1% · 227 lines" font-family="-apple-system,BlinkMacSystemFont,&#39;Segoe UI&#39;,Helvetica,Arial,sans-serif">
+<title>Agor language: Agor 2.1% · 227 lines</title>
+<style>@keyframes badge-shine{0%{transform:translateX(-34px);opacity:0}6%{opacity:.9}38%{transform:translateX(176px);opacity:0}100%{transform:translateX(176px);opacity:0}}@keyframes badge-glow{0%,100%{opacity:0}50%{opacity:.10}}.shine{animation:badge-shine 5.2s ease-in-out 1.1s infinite}.glow{animation:badge-glow 3.4s ease-in-out 1.2s infinite}@media (prefers-reduced-motion: reduce){.shine,.glow{animation:none}}</style>
+<defs>
+<linearGradient id="badge-shine-gradient" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+<stop offset="0.5" stop-color="#ffffff" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<clipPath id="badge-clip"><rect width="218" height="28" rx="6"/></clipPath>
+<clipPath id="badge-right-clip"><rect x="76" width="142" height="28"/></clipPath>
 <g clip-path="url(#badge-clip)">
 <rect width="76" height="28" fill="#24292f"/>
-<rect x="76" width="136" height="28" fill="#7857D6"/>
+<rect x="76" width="142" height="28" fill="#7857D6"/>
+<g clip-path="url(#badge-right-clip)">
+<rect class="glow" x="76" width="142" height="28" fill="#ffffff"/>
+<rect class="shine" x="76" y="0" width="34" height="28" fill="url(#badge-shine-gradient)"/>
+</g>
 </g>
 <g fill="#ffffff" font-size="11" font-weight="600" text-anchor="middle">
 <text x="38.0" y="18.5">language</text>
-<text x="144.0" y="18.5">Agor 0.9% · 84 lines</text>
+<text x="147.0" y="18.5">Agor 2.1% · 227 lines</text>
 </g>
 </svg>

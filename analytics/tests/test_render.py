@@ -1,3 +1,4 @@
+import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -18,6 +19,23 @@ def stats_for(files: dict[str, str | bytes]):
         return analyze(repo.root, config)
     finally:
         repo.cleanup()
+
+
+def elements_with_class(svg: str, name: str) -> list[ET.Element]:
+    root = ET.fromstring(svg.encode("utf-8"))
+    return [
+        element
+        for element in root.iter()
+        if name in (element.get("class") or "").split()
+    ]
+
+
+def delays(elements: list[ET.Element]) -> list[float]:
+    values = []
+    for element in elements:
+        match = re.search(r"--d:([0-9.]+)s", element.get("style") or "")
+        values.append(float(match.group(1)) if match else None)
+    return values
 
 
 class DashboardSvgTests(unittest.TestCase):
@@ -66,12 +84,12 @@ class DashboardSvgTests(unittest.TestCase):
     def test_light_svg_supports_dark_preference(self):
         svg = render_dashboard(self.stats, "light")
         self.assertIn("@media (prefers-color-scheme: dark)", svg)
-        self.assertIn('.bg{fill:#ffffff}', svg)
+        self.assertIn(".bg{fill:#ffffff}", svg)
 
-    def test_dark_svg_uses_dark_palette_without_media_query(self):
+    def test_dark_svg_uses_dark_palette_without_scheme_query(self):
         svg = render_dashboard(self.stats, "dark")
         self.assertIn("#0d1117", svg)
-        self.assertNotIn("@media", svg)
+        self.assertNotIn("prefers-color-scheme", svg)
         ET.fromstring(svg.encode("utf-8"))
 
     def test_special_characters_are_escaped(self):
@@ -92,6 +110,72 @@ class DashboardSvgTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render_dashboard(self.stats, "sepia")
 
+    def test_motion_is_pure_css_without_scripts(self):
+        svg = render_dashboard(self.stats, "light")
+        self.assertNotIn("<script", svg)
+        self.assertNotIn("javascript:", svg)
+        self.assertIn("@keyframes stats-bar-in", svg)
+        self.assertIn("@keyframes stats-row-in", svg)
+        self.assertIn("@keyframes stats-glow", svg)
+        self.assertNotIn("<animate", svg)  # CSS keyframes only, never SMIL
+
+    def test_stacked_bar_segments_grow_in_sequence(self):
+        svg = render_dashboard(self.stats, "light")
+        segments = elements_with_class(svg, "seg")
+        self.assertEqual(len(segments), len(self.stats["languages"]))
+        values = delays(segments)
+        self.assertEqual(values[0], 0.0)
+        self.assertEqual(values, sorted(values))
+        self.assertGreater(values[-1], values[0])
+        # Every segment is a width-only transform animation inside the bar clip.
+        self.assertIn(".seg{transform-box:fill-box;transform-origin:left center", svg)
+        self.assertIn('clip-path="url(#bar-clip)"', svg)
+
+    def test_agor_accent_keeps_pulsing(self):
+        svg = render_dashboard(self.stats, "light")
+        agor_segments = elements_with_class(svg, "seg-agor")
+        self.assertEqual(len(agor_segments), 1)
+        self.assertIn("stats-glow", svg)
+        halos = elements_with_class(svg, "halo")
+        self.assertGreaterEqual(len(halos), 2)  # legend dot + summary swatch
+        for halo in halos:
+            self.assertEqual(halo.get("fill"), "#7857D6")
+        self.assertIn(".halo{animation:stats-soft", svg)
+
+    def test_legend_rows_fade_in_with_staggered_rows(self):
+        svg = render_dashboard(self.stats, "light")
+        rows = elements_with_class(svg, "row")
+        self.assertEqual(len(rows), len(self.stats["languages"]))
+        values = delays(rows)
+        self.assertEqual(values, sorted(values))
+        self.assertGreater(values[-1], values[0])
+        # Each row carries its own proportional bar that animates after it.
+        self.assertEqual(len(elements_with_class(svg, "rowbar")), len(rows))
+        self.assertIn("@keyframes stats-row-in", svg)
+
+    def test_rows_and_bars_use_the_palette_tracks(self):
+        svg = render_dashboard(self.stats, "light")
+        tracks = elements_with_class(svg, "track")
+        # One stacked-bar track only when empty; otherwise one track per row.
+        self.assertEqual(len(tracks), len(self.stats["languages"]))
+        self.assertIn(".track{fill:#eaeef2}", svg)
+
+    def test_reduced_motion_is_honoured_in_both_themes(self):
+        for theme in ("light", "dark"):
+            svg = render_dashboard(self.stats, theme)
+            self.assertIn("@media (prefers-reduced-motion: reduce)", svg)
+            self.assertIn("animation:none", svg)
+            for selector in (".seg", ".seg-agor", ".row", ".rowbar", ".halo"):
+                self.assertIn(selector, svg.split("prefers-reduced-motion")[1])
+
+    def test_static_artwork_still_readable_without_motion(self):
+        # Entrance animations must fall back to the fully drawn artwork.
+        svg = render_dashboard(self.stats, "light")
+        self.assertIn("animation-fill-mode:backwards", svg)
+        root = ET.fromstring(svg.encode("utf-8"))
+        for element in root.iter():
+            self.assertNotEqual(element.get("opacity"), "0")
+
 
 class BadgeTests(unittest.TestCase):
     def test_badge_contains_agor_colour_and_measured_numbers(self):
@@ -109,3 +193,18 @@ class BadgeTests(unittest.TestCase):
         ET.fromstring(svg.encode("utf-8"))
         self.assertIn("Agor 0.0%", svg)
         self.assertIn("#7857D6", svg)
+
+    def test_badge_shimmers_with_pure_css(self):
+        stats = stats_for({"main.agor": "print(1)\n"})
+        svg = render_badge(stats)
+        ET.fromstring(svg.encode("utf-8"))
+        self.assertNotIn("<script", svg)
+        self.assertIn("@keyframes badge-shine", svg)
+        self.assertIn("badge-shine-gradient", svg)
+        self.assertIn('class="shine"', svg)
+        self.assertIn('class="glow"', svg)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", svg)
+        # The sweep stays inside the Agor-coloured half of the badge.
+        self.assertIn('clip-path="url(#badge-right-clip)"', svg)
+
+
