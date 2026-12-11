@@ -4,7 +4,7 @@
   "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
   "totals": {
     "files": 80,
-    "bytes": 361473,
+    "bytes": 361475,
     "codeLines": 10303,
     "totalLines": 11317,
     "blankLines": 1014,
@@ -21,7 +21,7 @@
       },
       "implementation": {
         "files": 47,
-        "bytes": 287142,
+        "bytes": 287144,
         "codeLines": 8130,
         "totalLines": 8835,
         "blankLines": 705,
@@ -161,7 +161,7 @@
         ".htm"
       ],
       "files": 4,
-      "bytes": 19287,
+      "bytes": 19289,
       "codeLines": 195,
       "totalLines": 198,
       "blankLines": 3,
@@ -169,7 +169,7 @@
       "categories": {
         "implementation": {
           "files": 4,
-          "bytes": 19287,
+          "bytes": 19289,
           "codeLines": 195,
           "totalLines": 198,
           "blankLines": 3,
@@ -302,7 +302,7 @@
   },
   "skipped": {
     "excluded": 4,
-    "binary": 1,
+    "binary": 2,
     "unknown": 39,
     "unreadable": 0
   }
