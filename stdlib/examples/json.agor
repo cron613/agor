@@ -1,0 +1,14 @@
+# Serialize and parse structured data.
+person = {
+    "name": "Agor",
+    "year": 2026,
+    "active": true,
+    "scores": [91, 88, 95]
+}
+
+encoded = json.dumps(person)
+print(encoded)
+
+decoded = json.loads(encoded)
+print(decoded["name"])
+print(decoded["scores"])
