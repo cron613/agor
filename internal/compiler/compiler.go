@@ -470,7 +470,7 @@ func (c *Compiler) compileLambda(expr *ast.LambdaExpr) error {
 	fnCompiler.chunk.Emit(bytecode.OpReturn, 0, line)
 	proto := &bytecode.FunctionProto{
 		Name: "<lambda>", Params: expr.Params, NumLocals: len(locals),
-		Chunk: fnCompiler.chunk, Kind: "lambda", CaptureSlots: captureSlots,
+		Chunk: fnCompiler.chunk, Kind: bytecode.FunctionKindLambda, CaptureSlots: captureSlots,
 	}
 	idx := c.chunk.AddConstant(proto)
 	c.chunk.Emit(bytecode.OpMakeClosure, idx, line)
