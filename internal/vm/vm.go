@@ -691,7 +691,9 @@ func storeTyped(types map[int32]string, slot int32, declaration string, value an
   if typ!="" && typ!=declaration {return fmt.Errorf("cannot change declared type %s to %s",typ,declaration)}
   typ=declaration
  }
- if typ!="" && typ!="any" && declaredValueType(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}
+ if lo,hi,ok:=integerBounds(typ);ok {n,isInt:=value.(int64);if !isInt||n<lo||n>hi{return fmt.Errorf("expected %s integer in range [%d,%d]",typ,lo,hi)}} else if typ!="" && typ!="any" && declaredValueType(value)!=typ {return fmt.Errorf("expected %s, got %s",typ,typeName(value))}
  if declaration!="" {types[slot]=typ}
  return nil
 }
+
+func integerBounds(t string)(int64,int64,bool){switch t{case "i8":return -128,127,true;case "i16":return -32768,32767,true;case "i32":return -2147483648,2147483647,true;case "i64":return -1<<63,1<<63-1,true;case "u8":return 0,255,true;case "u16":return 0,65535,true;case "u32":return 0,4294967295,true};return 0,0,false}
