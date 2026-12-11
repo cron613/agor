@@ -1,6 +1,6 @@
 <div align="center">
 
-![Agor computation core](docs/agor-core.svg)
+![Agor animated flight computation console](docs/agor-cockpit.svg)
 
 [Web dashboard source](dashboard/) · [Language reference](LANGUAGE.md) · [Standard library](stdlib/README.md) · [Architecture](CLAUDE.md) · [MIA archive](https://github.com/cron613)
 
@@ -9,8 +9,6 @@
 </div>
 
 # Agor
-
-![LANGUAGE PROFILE](docs/panel-01.svg)
 
 **Agor is an independent, Python-like programming language implemented in Go.** Its hand-written lexer and parser produce an AST, which the compiler lowers to custom bytecode for a stack-based virtual machine. A WebAssembly build and TypeScript front end provide a browser playground.
 
@@ -28,8 +26,6 @@ print(sum(wait_all(tasks)))
 
 ## Capabilities
 
-![CAPABILITY MATRIX](docs/panel-02.svg)
-
 | Subsystem | Capability |
 |:--|:--|
 | Syntax | Indentation-defined blocks, lists, dictionaries and Python-like control flow |
@@ -45,8 +41,6 @@ The default branch is dynamically typed; experimental type-system extensions may
 
 ## Quick start
 
-![BOOT SEQUENCE](docs/panel-03.svg)
-
 | Command | Purpose |
 |:--|:--|
 | `go run ./cmd/agor run examples/fib.agor` | Execute source |
@@ -57,8 +51,6 @@ The default branch is dynamically typed; experimental type-system extensions may
 The REPL uses `golang.org/x/term` for raw-terminal input.
 
 ## System architecture
-
-![SYSTEM ARCHITECTURE](docs/panel-04.svg)
 
 ```mermaid
 flowchart LR
@@ -82,13 +74,9 @@ flowchart LR
 
 ## Standard library
 
-![LIBRARY DIRECTORY](docs/panel-05.svg)
-
 The current built-in API is documented in [stdlib/README.md](stdlib/README.md), with runnable examples in [stdlib/examples/](stdlib/examples/). Agor 0.x exposes these functions globally; it does not yet support source-level `import` or independently installable library packages.
 
 ## Documentation
-
-![TECHNICAL ARCHIVE](docs/panel-06.svg)
 
 - [`LANGUAGE.md`](LANGUAGE.md) — the language reference: lexical structure,
   values, scoping, operators, control flow, functions, memoization,
@@ -102,8 +90,6 @@ Agor is not a language GitHub Linguist knows, so the repository measures its own
 source distribution from the files Git tracks and renders it as SVG. The numbers
 below are generated — see [`analytics/generate.py`](analytics/generate.py) and
 the workflow in [`.github/workflows/language-stats.yml`](.github/workflows/language-stats.yml).
-
-![SOURCE TELEMETRY](docs/panel-07.svg)
 
 <!-- LANG_STATS_START -->
 ## Language Statistics
