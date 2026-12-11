@@ -41,7 +41,7 @@ func TestOSListdirAndPathPredicates(t *testing.T) {
 	src := `print(os.isdir("."))
 print(os.exists("."))
 print(pathlib.is_dir("."))
-print(pathlib.is_file("go.mod"))
+print(pathlib.is_file("vm_test.go"))
 print(len(os.listdir(".")) > 0)
 `
 	prog, err := parser.Parse(src)
