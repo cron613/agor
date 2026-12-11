@@ -1,0 +1,15 @@
+
+memo func fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+
+tasks = []
+
+for n in range(30, 36):
+    tasks.push(spawn fib(n))
+
+results = wait_all(tasks)
+
+print(results)
+print(sum(results))

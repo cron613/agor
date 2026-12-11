@@ -2,3 +2,7 @@
 *.agorc
 /agor
 web/node_modules/
+
+# Profiling artifacts
+/coverage.out
+/cpu.prof
