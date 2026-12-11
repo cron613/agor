@@ -111,6 +111,8 @@ Run examples from the repository root:
 go run ./cmd/agor run stdlib/examples/core.agor
 go run ./cmd/agor run stdlib/examples/collections.agor
 go run ./cmd/agor run stdlib/examples/concurrency.agor
+go run ./cmd/agor run stdlib/examples/math_statistics.agor
+go run ./cmd/agor run stdlib/examples/json.agor
 ```
 
 ## Compatibility and guarantees
