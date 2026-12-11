@@ -203,8 +203,8 @@ func (c *Compiler) compileFuncDecl(fd *ast.FuncDecl) error {
 	fnCompiler.chunk.Emit(bytecode.OpNone, 0, line)
 	fnCompiler.chunk.Emit(bytecode.OpReturn, 0, line)
 
-	kind := "function"
-	if fd.AutoReturn { kind = "proc" }
+	kind := bytecode.FunctionKindFunc
+	if fd.AutoReturn { kind = bytecode.FunctionKindProc }
 	proto := &bytecode.FunctionProto{
 		Name: fd.Name, Params: fd.Params, NumLocals: len(locals),
 		Chunk: fnCompiler.chunk, Memo: fd.Memo, Kind: kind,
