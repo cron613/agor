@@ -220,7 +220,7 @@ func (c *checker) resolveIdent(name string, locals map[string]bool) bool {
 		return true
 	}
 	_, isBuiltin := builtinArity[name]
-	return isBuiltin || name == "math" || name == "statistics" || name == "json" || name == "os" || name == "pathlib" || name == "sys" || name == "datetime"
+	return isBuiltin || name == "math" || name == "statistics" || name == "json" || name == "os" || name == "pathlib" || name == "sys" || name == "datetime" || name == "re" || name == "collections"
 }
 
 // checkStmts walks one statement list. locals is nil at global scope, or
