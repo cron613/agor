@@ -6,7 +6,9 @@ import (
 	"agor/internal/bytecode"
 )
 
-// optimizeChunk applies constant folding to chunk.Code, then recurses into
+// optimizeChunk applies constant folding to chunk.Code, then recursively
+// optimizes every *bytecode.FunctionProto in its constant pool. This includes
+// nested lambda prototypes, which can themselves contain further lambdas.
 // every function constant's own chunk (a compiled program's function
 // bodies live as *bytecode.FunctionProto entries in the top-level chunk's
 // constant pool, never nested more than one level since Agor disallows
