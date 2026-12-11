@@ -313,6 +313,12 @@ func getAttr(obj any, name string) (any, error) {
 				return nil, nil
 			}}, nil
 		}
+		// String-keyed dictionaries can also act as lightweight modules:
+		// math.sqrt resolves the "sqrt" entry while ordinary dict methods
+		// (get/set/keys) retain their method behavior.
+		if value, ok := o.Get(name); ok {
+			return value, nil
+		}
 	case *Task:
 		switch name {
 		case "wait":
