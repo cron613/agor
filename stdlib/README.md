@@ -54,7 +54,7 @@ At most 1,024 unfinished tasks may exist in one program. Shared collection opera
 
 ## Modules
 
-The runtime currently exposes nine module-like dictionaries through attribute access:
+The runtime currently exposes eleven module-like dictionaries through attribute access:
 
 ### `math`
 
@@ -160,6 +160,30 @@ match = re.search("[0-9]+", "item-42")
 print(match["match"])
 ```
 
+### `string`
+
+ASCII string constants: `ascii_lowercase`, `ascii_uppercase`, `ascii_letters`, `digits`, `hexdigits`, `octdigits`, `punctuation`, `whitespace`, and `printable`.
+
+### `itertools`
+
+Materialized iterator helpers:
+
+- `itertools.chain(...sequences)`: concatenate lists, strings, or ranges.
+- `itertools.repeat(value, count)`: repeat a value a finite number of times.
+- `itertools.combinations(sequence, r)`: combinations without replacement.
+- `itertools.permutations(sequence[, r])`: ordered selections without replacement.
+- `itertools.product(...sequences)`: Cartesian product.
+
+Results are returned as lists. To prevent accidental memory exhaustion, inputs and materialized outputs are capped at 100,000 items. Infinite iterators such as `count` and `cycle` are not implemented.
+
+Example:
+
+```agor
+print(string.digits)
+print(itertools.combinations([1, 2, 3], 2))
+print(itertools.product(["A", "B"], [1, 2]))
+```
+
 ### `statistics`
 
 Functions: `mean`, `median`, `variance`, `stdev`, `pvariance`, `pstdev`.
@@ -187,6 +211,7 @@ go run ./cmd/agor run stdlib/examples/math_statistics.agor
 go run ./cmd/agor run stdlib/examples/json.agor
 go run ./cmd/agor run stdlib/examples/environment_datetime.agor
 go run ./cmd/agor run stdlib/examples/regex_collections.agor
+go run ./cmd/agor run stdlib/examples/string_itertools.agor
 ```
 
 ## Compatibility and guarantees
