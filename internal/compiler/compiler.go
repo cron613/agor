@@ -492,8 +492,14 @@ func collectExprNames(expr ast.Expr, visit func(string)) {
 	case *ast.AttrExpr: collectExprNames(x.X, visit)
 	case *ast.SpawnExpr: collectExprNames(x.Call, visit)
 	case *ast.LambdaExpr:
-		// Nested lambdas are handled by their own compiler pass; their free
-		// variables are not directly evaluated in the enclosing expression.
+		// Propagate a nested lambda's free names outward. The enclosing
+		// lambda must capture any of its own outer locals that the nested
+		// lambda will need when it is later created.
+		bound := map[string]bool{}
+		for _, param := range x.Params { bound[param] = true }
+		collectExprNames(x.Body, func(name string) {
+			if !bound[name] { visit(name) }
+		})
 	}
 }
 
