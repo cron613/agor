@@ -73,7 +73,7 @@ func installModules(v *vm.VM) {
 		x, err := numberArg("math.atan2", args[1]); if err != nil { return nil, err }
 		return math.Atan2(y, x), nil
 	})
-	add("hypot", 2, -1, func(args []any) (any, error) {
+	add("hypot", 0, -1, func(args []any) (any, error) {
 		result := 0.0
 		for _, arg := range args { x, err := numberArg("math.hypot", arg); if err != nil { return nil, err }; result = math.Hypot(result, x) }
 		return result, nil
@@ -101,12 +101,17 @@ func installModules(v *vm.VM) {
 		for i := int64(2); i <= n; i++ { result.Mul(result, big.NewInt(i)); if !result.IsInt64() { return nil, fmt.Errorf("math.factorial() integer overflow") } }
 		return result.Int64(), nil
 	})
-	add("gcd", 2, -1, func(args []any) (any, error) {
-		result := int64(0)
-		for _, arg := range args { n, ok := arg.(int64); if !ok { return nil, fmt.Errorf("math.gcd() arguments must be ints") }; result = gcd64(result, n) }
-		return result, nil
+	add("gcd", 0, -1, func(args []any) (any, error) {
+		result := big.NewInt(0)
+		for _, arg := range args {
+			n, ok := arg.(int64); if !ok { return nil, fmt.Errorf("math.gcd() arguments must be ints") }
+			value := big.NewInt(n); value.Abs(value)
+			result.GCD(nil, nil, result, value)
+		}
+		if !result.IsInt64() { return nil, fmt.Errorf("math.gcd() integer overflow") }
+		return result.Int64(), nil
 	})
-	add("lcm", 2, -1, func(args []any) (any, error) {
+	add("lcm", 0, -1, func(args []any) (any, error) {
 		result := int64(1)
 		for _, arg := range args {
 			n, ok := arg.(int64); if !ok { return nil, fmt.Errorf("math.lcm() arguments must be ints") }
@@ -206,15 +211,6 @@ func numberArg(name string, value any) (float64, error) {
 	default: return 0, fmt.Errorf("%s() argument must be a number, not %s", name, vm.TypeName(value))
 	}
 }
-
-func gcd64(a, b int64) int64 {
-	x := big.NewInt(a); x.Abs(x)
-	y := big.NewInt(b); y.Abs(y)
-	g := new(big.Int).GCD(nil, nil, x, y)
-	if !g.IsInt64() { return 0 }
-	return g.Int64()
-}
-
 
 // encodeJSON serializes only Agor's JSON-compatible values. Unsupported
 // runtime objects fail explicitly rather than being stringified silently.
