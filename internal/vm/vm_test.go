@@ -314,3 +314,88 @@ func TestMaxCallDepthExceeded(t *testing.T) {
 		t.Fatalf("expected max recursion depth error, got %v", err)
 	}
 }
+
+// TestReturnInsideForLoopDoesNotLeakIterator guards a bug found while
+// stress-testing a metacircular-interpreter prototype written in Agor
+// (predates this session's optimizer work -- reproduced against the
+// pre-session VM too): a `for` loop's iterator sits on the operand stack
+// for the loop's whole duration (pushed once by OpGetIter, popped only when
+// the loop exits normally through its own trailing OpPop -- see
+// internal/compiler's compileFor). `return` from inside the loop body exits
+// straight through OpReturn instead, bypassing that cleanup, so the
+// iterator was permanently left behind -- one leaked stack slot per call.
+// See internal/compiler's loopCtx.isFor and OpReturn's doc comment for the
+// fix (OpReturn's operand now carries how many enclosing `for` loops to
+// discard). A single leak doesn't show up immediately; calling enough
+// times in a row is what exposes the cumulative stack misalignment.
+func TestReturnInsideForLoopDoesNotLeakIterator(t *testing.T) {
+	src := `
+func f(x):
+    for i in range(3):
+        if i == 1:
+            return x
+    return -1
+
+print(f(10))
+print(f(20))
+print(f(30))
+print(f(40))
+print(f(50))
+`
+	expectOutput(t, src, "10\n20\n30\n40\n50\n")
+}
+
+func TestReturnInsideNestedForLoopsDiscardsBothIterators(t *testing.T) {
+	src := `
+func f(x):
+    for i in range(2):
+        for j in range(2):
+            if j == 1:
+                return x
+    return -1
+
+print(f(1))
+print(f(2))
+print(f(3))
+`
+	expectOutput(t, src, "1\n2\n3\n")
+}
+
+func TestReturnInsideForInsideWhileOnlyDiscardsForIterator(t *testing.T) {
+	src := `
+func f(x):
+    n = 0
+    while n < 3:
+        for i in range(3):
+            if i == 1:
+                return x
+        n = n + 1
+    return -1
+
+print(f(100))
+print(f(200))
+print(f(300))
+`
+	expectOutput(t, src, "100\n200\n300\n")
+}
+
+// TestBreakInsideForLoopStillCleansUpIterator is a regression guard in the
+// other direction: `break` already worked before this fix (it jumps
+// straight to the loop's own exit, which already runs the trailing OpPop),
+// so the `return` fix must not change that.
+func TestBreakInsideForLoopStillCleansUpIterator(t *testing.T) {
+	src := `
+func f():
+    total = 0
+    for i in range(5):
+        if i == 2:
+            break
+        total = total + i
+    return total
+
+print(f())
+print(f())
+print(f())
+`
+	expectOutput(t, src, "1\n1\n1\n")
+}

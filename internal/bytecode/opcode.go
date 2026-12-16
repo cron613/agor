@@ -46,7 +46,7 @@ const (
 
 	OpCall  // A = argument count
 	OpSpawn // A = argument count; like OpCall but runs the call concurrently and pushes a *Task instead of its result
-	OpReturn
+	OpReturn // A = number of enclosing `for` loops' iterators to discard from the stack on the way out -- see internal/compiler's loopCtx.isFor doc comment
 
 	OpMakeFunction // A = index into Constants (a *FunctionProto)
 

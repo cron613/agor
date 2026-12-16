@@ -22,6 +22,16 @@ func (e *Error) Error() string {
 type loopCtx struct {
 	continueTarget int32
 	breakJumps     []int
+	// isFor marks a `for` loop specifically (not `while`): a for loop keeps
+	// its iterator value sitting on the VM operand stack for the loop's
+	// whole duration (pushed once by OpGetIter, peeked every iteration by
+	// OpForIter, popped only when the loop exits normally via its own
+	// trailing OpPop -- see compileFor). `break` is fine because it jumps to
+	// that same trailing OpPop. `return`, compiled in compileStmt's
+	// ReturnStmt case, exits straight through OpReturn instead, bypassing
+	// every enclosing loop's own cleanup -- see compileStmt's ReturnStmt
+	// case and OpReturn's doc comment for how that gets fixed.
+	isFor bool
 }
 
 type Compiler struct {
@@ -114,7 +124,17 @@ func (c *Compiler) compileStmt(s ast.Stmt) error {
 		} else {
 			c.chunk.Emit(bytecode.OpNone, 0, line)
 		}
-		c.chunk.Emit(bytecode.OpReturn, 0, line)
+		// A is how many enclosing `for` loops' iterators OpReturn must
+		// discard from the operand stack on its way out -- see loopCtx's
+		// isFor doc comment. `while` loops don't count: they never push
+		// anything extra onto the stack for loop bookkeeping.
+		forDepth := int32(0)
+		for _, lc := range c.loopStack {
+			if lc.isFor {
+				forDepth++
+			}
+		}
+		c.chunk.Emit(bytecode.OpReturn, forDepth, line)
 		return nil
 
 	case *ast.IfStmt:
@@ -297,7 +317,7 @@ func (c *Compiler) compileFor(st *ast.ForStmt) error {
 	c.chunk.Emit(bytecode.OpGetIter, 0, line)
 
 	loopStart := c.chunk.Here()
-	lc := &loopCtx{continueTarget: loopStart}
+	lc := &loopCtx{continueTarget: loopStart, isFor: true}
 	c.loopStack = append(c.loopStack, lc)
 
 	forIterPos := c.chunk.Emit(bytecode.OpForIter, 0, line)

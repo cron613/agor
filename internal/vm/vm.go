@@ -437,6 +437,16 @@ func (vm *VM) loop() error {
 			}
 		case bytecode.OpReturn:
 			retval := vm.pop()
+			// A enclosing `for` loops' iterators sit on the stack right
+			// below retval (see loopCtx's isFor doc comment in
+			// internal/compiler) -- OpReturn exits straight through all of
+			// them without running their own loop-exit cleanup, so it has
+			// to discard that many stack slots itself or they'd leak
+			// forever, permanently misaligning every stack access this
+			// frame's caller (and its caller, ...) makes afterward.
+			for i := int32(0); i < instr.A; i++ {
+				vm.pop()
+			}
 			if f.memoTarget != nil {
 				fn := f.memoTarget
 				fn.mu.Lock()
