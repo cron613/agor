@@ -253,3 +253,42 @@ func TestFusedSuperinstructionsMatchUnfusedSemantics(t *testing.T) {
 		t.Fatalf("expected integer overflow through the fused SUB_LC path, got %v", err)
 	}
 }
+
+// TestCompactNopsRepatchesControlFlowEndToEnd runs a function that uses
+// every jump-target opcode compactNops is allowed to rewrite (elif/else,
+// `and` short-circuit, a while loop with both continue and break, a for
+// loop) -- all over *local* variables so LC fusion is also in play -- and
+// checks the hand-traced result, not just that the jump targets land
+// in-range (see internal/compiler's TestCompactNopsRepatchesEveryJumpKind
+// for that structural check). For n=6: the if/elif/else picks the else
+// branch (y=3); the while loop adds i to y on every iteration except i=2
+// (continue, skipped) and stops at i=5 (break, before y is updated that
+// iteration) -- y=3+1+3+4=11, i=5; the for loop sums range(6) -- total=15.
+func TestCompactNopsRepatchesControlFlowEndToEnd(t *testing.T) {
+	src := "func f(n):\n" +
+		"    if n < 2:\n" +
+		"        y = 1\n" +
+		"    elif n < 4:\n" +
+		"        y = 2\n" +
+		"    else:\n" +
+		"        y = 3\n" +
+		"    z = n > 0 and n < 100\n" +
+		"    i = 0\n" +
+		"    while i < n:\n" +
+		"        i = i + 1\n" +
+		"        if i == 2:\n" +
+		"            continue\n" +
+		"        if i == 5:\n" +
+		"            break\n" +
+		"        y = y + i\n" +
+		"    total = 0\n" +
+		"    for k in range(n):\n" +
+		"        total = total + k\n" +
+		"    print(y)\n" +
+		"    print(z)\n" +
+		"    print(i)\n" +
+		"    print(total)\n" +
+		"    return 0\n" +
+		"f(6)\n"
+	expectOutput(t, src, "11\ntrue\n5\n15\n")
+}

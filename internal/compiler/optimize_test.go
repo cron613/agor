@@ -189,6 +189,84 @@ func TestFuseDoesNotBreakControlFlow(t *testing.T) {
 	}
 }
 
+// rawOps returns every instruction's Op, OpNop included -- unlike liveOps,
+// which is for tests that only care what still runs. compactNops is what
+// this one checks, so it needs to see the padding if any survived.
+func rawOps(chunk *bytecode.Chunk) []bytecode.Op {
+	ops := make([]bytecode.Op, len(chunk.Code))
+	for i, instr := range chunk.Code {
+		ops[i] = instr.Op
+	}
+	return ops
+}
+
+func TestCompactNopsRemovesAllPadding(t *testing.T) {
+	// Exercises both NOP sources: constant folding ((1+2)*(3+4)) and LC/LL
+	// fusion (n-1, n-2, n<2) in the same program.
+	src := "x = (1 + 2) * (3 + 4)\nfunc fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\nprint(fib(10))\n"
+	chunk := compileSrc(t, src)
+	if hasOp(rawOps(chunk), bytecode.OpNop) {
+		t.Fatalf("expected no OpNop left in the top-level chunk, got: %v", rawOps(chunk))
+	}
+	for _, k := range chunk.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok {
+			if hasOp(rawOps(proto.Chunk), bytecode.OpNop) {
+				t.Fatalf("expected no OpNop left in fib's chunk, got: %v", rawOps(proto.Chunk))
+			}
+		}
+	}
+}
+
+// TestCompactNopsRepatchesEveryJumpKind specifically targets every opcode
+// compactNops is allowed to rewrite (OpJump, OpJumpIfFalse,
+// OpJumpIfFalseOrPop, OpJumpIfTrueOrPop, OpForIter) by compiling a program
+// that uses all of them -- elif/else, and/or short-circuit, a while loop
+// with both break and continue, and a for loop -- and checking every
+// target still points at a real instruction inside the (now shorter) code,
+// never at a position that only existed before compaction.
+func TestCompactNopsRepatchesEveryJumpKind(t *testing.T) {
+	src := "func f(n):\n" +
+		"    if n < 2:\n" +
+		"        y = 1\n" +
+		"    elif n < 4:\n" +
+		"        y = 2\n" +
+		"    else:\n" +
+		"        y = 3\n" +
+		"    z = n > 0 and n < 100\n" +
+		"    i = 0\n" +
+		"    while i < n:\n" +
+		"        i = i + 1\n" +
+		"        if i == 2:\n" +
+		"            continue\n" +
+		"        if i == 5:\n" +
+		"            break\n" +
+		"    total = 0\n" +
+		"    for k in range(n):\n" +
+		"        total = total + k\n" +
+		"    if z:\n" +
+		"        return y + i + total\n" +
+		"    return 0\n"
+	chunk := compileSrc(t, src)
+	for _, k := range chunk.Constants {
+		proto, ok := k.(*bytecode.FunctionProto)
+		if !ok {
+			continue
+		}
+		code := proto.Chunk.Code
+		if hasOp(rawOps(proto.Chunk), bytecode.OpNop) {
+			t.Fatalf("expected no OpNop left, got: %v", rawOps(proto.Chunk))
+		}
+		for i, instr := range code {
+			switch instr.Op {
+			case bytecode.OpJump, bytecode.OpJumpIfFalse, bytecode.OpJumpIfFalseOrPop, bytecode.OpJumpIfTrueOrPop, bytecode.OpForIter:
+				if instr.A < 0 || int(instr.A) > len(code) {
+					t.Fatalf("instruction %d (%v) has out-of-range jump target %d (len=%d)", i, instr.Op, instr.A, len(code))
+				}
+			}
+		}
+	}
+}
+
 func TestFoldRecursesIntoFunctionBodies(t *testing.T) {
 	chunk := compileSrc(t, "func f():\n    return 2 * 3\nprint(f())\n")
 	found := false

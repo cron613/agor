@@ -6,20 +6,19 @@ import (
 	"agor/internal/bytecode"
 )
 
-// optimizeChunk applies constant folding to chunk.Code, then recurses into
-// every function constant's own chunk (a compiled program's function
-// bodies live as *bytecode.FunctionProto entries in the top-level chunk's
-// constant pool, never nested more than one level since Agor disallows
-// nested func declarations).
+// optimizeChunk runs constant folding and LC/LL fusion over chunk.Code,
+// then compacts away every OpNop the two left behind (repatching every
+// jump target to match), and recurses into every function constant's own
+// chunk (a compiled program's function bodies live as *bytecode.FunctionProto
+// entries in the top-level chunk's constant pool, never nested more than
+// one level since Agor disallows nested func declarations).
 //
-// This is deliberately the only optimization done here: it's provably
-// safe (each fold reproduces exactly what the same expression would
-// compute at runtime, error cases included — see foldBinary/foldCompare)
-// and it doesn't touch control flow, so no jump target anywhere in the
-// chunk needs to change. A folded window is replaced with the folded
-// CONST/TRUE/FALSE plus OpNop padding rather than having its instructions
-// removed, specifically so every absolute jump index elsewhere in the
-// chunk stays valid without a repatching pass.
+// foldConstants and fuseLocalOps are each provably safe on their own terms
+// (see their doc comments) and leave OpNop padding instead of actually
+// removing instructions, specifically so neither one has to repatch jump
+// targets itself. compactNops is what finally removes that padding and
+// does the one repatching pass both of them deferred -- see its doc
+// comment for why that's still safe.
 func optimizeChunk(c *bytecode.Chunk) {
 	// A nested constant expression like `(1 + 2) * (3 + 4)` needs more than
 	// one pass: the first pass folds each `+` into a CONST followed by
@@ -36,6 +35,10 @@ func optimizeChunk(c *bytecode.Chunk) {
 	// one of its own superinstructions, which can't expose a *new*
 	// constant-foldable pattern, so one pass suffices (see its doc comment).
 	fuseLocalOps(c)
+	// Only now, with every OpNop the two passes above produced already in
+	// place, is it safe to compact them all away in one shot and repatch
+	// every jump target at once.
+	compactNops(c)
 	for _, k := range c.Constants {
 		if proto, ok := k.(*bytecode.FunctionProto); ok {
 			optimizeChunk(proto.Chunk)
@@ -133,6 +136,72 @@ func fusedLL(op bytecode.Op) (bytecode.Op, bool) {
 		return bytecode.OpGeLL, true
 	}
 	return 0, false
+}
+
+// jumpTargetOps is every opcode whose A is an absolute index into
+// Chunk.Code rather than a constant/local/global/name/argument-count index
+// -- exactly the ones compactNops must rewrite, and the only ones it's
+// allowed to.
+func isJumpTargetOp(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpJump, bytecode.OpJumpIfFalse, bytecode.OpJumpIfFalseOrPop, bytecode.OpJumpIfTrueOrPop, bytecode.OpForIter:
+		return true
+	}
+	return false
+}
+
+// compactNops removes every OpNop foldConstants/fuseLocalOps left behind
+// and repatches every jump target (isJumpTargetOp) to match the shrunk
+// Code slice.
+//
+// This is the one place in the optimizer that actually changes instruction
+// *positions*, so it's the one place that has to repatch jumps -- but the
+// repatch itself can't get a target wrong: a jump that targeted some old
+// index i is rewritten to wherever the *nearest live instruction at or
+// after i* ends up. For a real jump target (always the first instruction
+// of some expression/block -- never a folded/fused window's OpNop padding,
+// by the same compiler invariant foldConstants and fuseLocalOps already
+// rely on) that's simply that instruction's new index. If a target ever
+// did land on what's now an OpNop, this still does the right thing: "jump
+// to a no-op" and "jump to whatever comes right after it" are the same
+// behavior, which is exactly what mapping it to the next live instruction
+// produces.
+func compactNops(c *bytecode.Chunk) {
+	old := c.Code
+	live := make([]bool, len(old))
+	newIndex := make([]int32, len(old)+1)
+	n := int32(0)
+	for i, instr := range old {
+		if instr.Op != bytecode.OpNop {
+			live[i] = true
+			newIndex[i] = n
+			n++
+		}
+	}
+	if n == int32(len(old)) {
+		return // nothing to compact
+	}
+	newIndex[len(old)] = n
+	next := n
+	for i := len(old) - 1; i >= 0; i-- {
+		if live[i] {
+			next = newIndex[i]
+		} else {
+			newIndex[i] = next
+		}
+	}
+
+	newCode := make([]bytecode.Instruction, 0, n)
+	for i, instr := range old {
+		if !live[i] {
+			continue
+		}
+		if isJumpTargetOp(instr.Op) {
+			instr.A = newIndex[instr.A]
+		}
+		newCode = append(newCode, instr)
+	}
+	c.Code = newCode
 }
 
 // nextReal returns the index of the next non-OpNop instruction at or after
