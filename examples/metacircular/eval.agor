@@ -114,7 +114,7 @@ func has_cached(cache, key):
 # ---- 내장 함수: host의 진짜 builtin으로 바로 전달 ----
 
 func builtin_names():
-    return ["print", "len", "range", "str", "int", "float", "type", "sum", "min", "max", "random"]
+    return ["print", "len", "range", "str", "int", "float", "type", "sum", "min", "max", "random", "read_file"]
 
 func make_global_env():
     genv = {}
@@ -163,6 +163,8 @@ func call_builtin(name, args):
         if n == 1:
             return random(args[0])
         return random(args[0], args[1])
+    if name == "read_file":
+        return read_file(args[0])
     print("NameError: unsupported builtin", name)
     return none
 

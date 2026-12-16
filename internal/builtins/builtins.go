@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/big"
 	"math/rand"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -335,6 +336,24 @@ func Install(v *vm.VM, out io.Writer, in io.Reader) {
 			return nil, fmt.Errorf("clock_stop() called before clock_start()")
 		}
 		return time.Since(started).Seconds(), nil
+	})
+
+	// read_file reads a whole file as a string. No sandboxing: `agor run`
+	// already has ordinary filesystem access, so this doesn't grant a
+	// script anything the CLI invocation itself didn't already have.
+	reg("read_file", func(args []any) (any, error) {
+		if len(args) != 1 {
+			return nil, fmt.Errorf("read_file() takes exactly 1 argument")
+		}
+		path, ok := args[0].(string)
+		if !ok {
+			return nil, fmt.Errorf("read_file() argument must be a string")
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("read_file(): %v", err)
+		}
+		return string(data), nil
 	})
 
 	reg("type", func(args []any) (any, error) {

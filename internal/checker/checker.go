@@ -66,6 +66,7 @@ var builtinArity = map[string][2]int{
 	"sum":         {1, 1},
 	"min":         {1, 1},
 	"max":         {1, 1},
+	"read_file":   {1, 1},
 }
 
 type checker struct {
