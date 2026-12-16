@@ -99,7 +99,12 @@ type VM struct {
 
 func New() *VM {
 	return &VM{
-		builtins:         map[string]any{},
+		builtins: map[string]any{},
+		// MaxCallDepth is a hard, known bound on how deep frames can ever
+		// get (doCall refuses a call once len(vm.frames) reaches it), so
+		// pre-sizing to that capacity means append-ing a frame never
+		// triggers a grow-and-copy for the lifetime of this VM.
+		frames:           make([]frame, 0, MaxCallDepth),
 		globalsMu:        &sync.RWMutex{},
 		concurrent:       &atomic.Bool{},
 		outstandingTasks: &atomic.Int64{},
@@ -113,6 +118,7 @@ func New() *VM {
 func (vm *VM) newChild() *VM {
 	return &VM{
 		builtins:         vm.builtins,
+		frames:           make([]frame, 0, MaxCallDepth), // see New's comment
 		globals:          vm.globals,
 		globalNames:      vm.globalNames,
 		globalsMu:        vm.globalsMu,
@@ -491,33 +497,48 @@ func (vm *VM) growLocals(n, argc int) int {
 		copy(grown, vm.locals)
 		vm.locals = grown
 	}
-	for i := base + argc; i < total; i++ {
-		vm.locals[i] = nil
-	}
+	// clear (not a hand-rolled loop) zeroes vm.locals[base+argc:total] --
+	// behaviorally identical, but lets the compiler pick the fastest way to
+	// zero an interface-typed range instead of us guessing at one.
+	clear(vm.locals[base+argc : total])
 	return base
+}
+
+// copyArgs copies argc values starting at src in vm.stack into dst (a
+// window of vm.locals reserved by growLocals). A plain indexed loop over
+// `copy` specifically because every call that reaches here passes through
+// it, and argc is small (almost always well under ten) -- see
+// docs/phase2-doCall.md for the benchmark that motivated preferring this
+// over copy(), which dispatches through runtime.typedslicecopy regardless
+// of how few elements there are.
+func copyArgs(dst, src []any, argc int) {
+	for i := range argc {
+		dst[i] = src[i]
+	}
 }
 
 // doCall dispatches a CALL instruction. argc arguments sit on top of
 // vm.stack, with the callee just beneath them; both the callee-not-callable
 // and arity-mismatch paths must still report errors without corrupting the
 // stack, so calleeIdx is computed once up front.
+//
+// The *Function case's ordinary (non-memo) fast path is kept inline here,
+// not split into its own helper: an earlier version factored it out as
+// callFunction, which measured *worse* on BenchmarkCallLoop (plain,
+// non-recursive calls) -- the extra Go call frame that split added costs
+// more than the shorter-function-body win it was going for, since argc/
+// depth checks and the straight-line locals/frame setup were already about
+// as cheap as they get. callMemoized stays split out because that path is
+// genuinely rare (opt-in `memo func`) -- paying one extra call there costs
+// nothing in aggregate, and keeps fn.mu/memoKey bookkeeping out of this
+// function's instruction cache footprint for every other call.
 func (vm *VM) doCall(argc int, instr bytecode.Instruction) error {
 	calleeIdx := len(vm.stack) - argc - 1
 	callee := vm.stack[calleeIdx]
-	argsStart := calleeIdx + 1
 
 	switch fn := callee.(type) {
 	case *Builtin:
-		// Builtins run synchronously and don't retain args past the call,
-		// so it's safe to hand them a view into vm.stack instead of copying.
-		args := vm.stack[argsStart:len(vm.stack):len(vm.stack)]
-		res, err := fn.Fn(args)
-		vm.stack = vm.stack[:calleeIdx]
-		if err != nil {
-			return vm.rtErr(instr, err.Error())
-		}
-		vm.push(res)
-		return nil
+		return vm.callBuiltin(fn, calleeIdx, instr)
 	case *Function:
 		if argc != len(fn.Proto.Params) {
 			return vm.rtErr(instr, fmt.Sprintf(
@@ -526,29 +547,62 @@ func (vm *VM) doCall(argc int, instr bytecode.Instruction) error {
 		if len(vm.frames) >= MaxCallDepth {
 			return vm.rtErr(instr, "maximum recursion depth exceeded")
 		}
-		var memoTarget *Function
-		var key string
 		if fn.Proto.Memo {
-			if k, ok := memoKey(vm.stack[argsStart:]); ok {
-				fn.mu.Lock()
-				cached, hit := fn.cache[k]
-				fn.mu.Unlock()
-				if hit {
-					vm.stack = vm.stack[:calleeIdx]
-					vm.push(cached)
-					return nil
-				}
-				memoTarget, key = fn, k
-			}
+			return vm.callMemoized(fn, argc, calleeIdx)
 		}
+		argsStart := calleeIdx + 1
 		base := vm.growLocals(fn.Proto.NumLocals, argc)
-		copy(vm.locals[base:base+argc], vm.stack[argsStart:])
+		copyArgs(vm.locals[base:], vm.stack[argsStart:], argc)
 		vm.stack = vm.stack[:calleeIdx]
-		vm.frames = append(vm.frames, frame{chunk: fn.Proto.Chunk, localsBase: base, memoTarget: memoTarget, memoKey: key})
+		vm.frames = append(vm.frames, frame{chunk: fn.Proto.Chunk, localsBase: base})
 		return nil
 	default:
 		return vm.rtErr(instr, fmt.Sprintf("'%s' object is not callable", typeName(callee)))
 	}
+}
+
+// callBuiltin runs a native function call. Builtins execute synchronously
+// and don't retain args past the call, so it's safe to hand them a view
+// into vm.stack instead of copying.
+func (vm *VM) callBuiltin(fn *Builtin, calleeIdx int, instr bytecode.Instruction) error {
+	argsStart := calleeIdx + 1
+	args := vm.stack[argsStart:len(vm.stack):len(vm.stack)]
+	res, err := fn.Fn(args)
+	vm.stack = vm.stack[:calleeIdx]
+	if err != nil {
+		return vm.rtErr(instr, err.Error())
+	}
+	vm.push(res)
+	return nil
+}
+
+// callMemoized is doCall's path for a `memo func` call: a cache hit skips
+// growLocals/the frame push entirely (the function body never runs), and a
+// miss falls through to the exact same locals/frame setup doCall's
+// non-memo path uses, just with memoTarget/memoKey attached so OpReturn
+// knows to record the result. doCall has already checked arity and call
+// depth before calling this, so the ordinary call path above never pays
+// for fn.mu or the memoKey/cache lookup.
+func (vm *VM) callMemoized(fn *Function, argc, calleeIdx int) error {
+	argsStart := calleeIdx + 1
+	var memoTarget *Function
+	var key string
+	if k, ok := memoKey(vm.stack[argsStart:]); ok {
+		fn.mu.Lock()
+		cached, hit := fn.cache[k]
+		fn.mu.Unlock()
+		if hit {
+			vm.stack = vm.stack[:calleeIdx]
+			vm.push(cached)
+			return nil
+		}
+		memoTarget, key = fn, k
+	}
+	base := vm.growLocals(fn.Proto.NumLocals, argc)
+	copyArgs(vm.locals[base:], vm.stack[argsStart:], argc)
+	vm.stack = vm.stack[:calleeIdx]
+	vm.frames = append(vm.frames, frame{chunk: fn.Proto.Chunk, localsBase: base, memoTarget: memoTarget, memoKey: key})
+	return nil
 }
 
 // spawnHaltChunk is a one-instruction chunk shared read-only by every
@@ -601,7 +655,10 @@ func (vm *VM) doSpawn(argc int, instr bytecode.Instruction) error {
 			}
 			close(task.done)
 		}()
-		child.frames = []frame{{chunk: spawnHaltChunk}}
+		// append-into-emptied-slice (not a fresh literal) so child's
+		// pre-sized frames capacity from newChild survives into this root
+		// frame -- same reasoning as Run's identical pattern below.
+		child.frames = append(child.frames[:0], frame{chunk: spawnHaltChunk})
 		child.stack = callAndArgs
 		if err := child.doCall(argc, instr); err != nil {
 			task.err = err

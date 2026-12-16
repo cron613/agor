@@ -292,3 +292,25 @@ func TestCompactNopsRepatchesControlFlowEndToEnd(t *testing.T) {
 		"f(6)\n"
 	expectOutput(t, src, "11\ntrue\n5\n15\n")
 }
+
+// TestMaxCallDepthExceeded guards the doCall fast-path/memo-path split
+// (internal/vm's callFunction/callMemoized) and pre-sizing vm.frames to
+// MaxCallDepth capacity (New/newChild): unbounded recursion must still be
+// caught as a catchable RuntimeError at the same depth limit, never a Go
+// stack overflow, regardless of how the frame slice is pre-allocated.
+func TestMaxCallDepthExceeded(t *testing.T) {
+	src := "func rec(n):\n    return rec(n + 1)\nrec(0)\n"
+	prog, err := parser.Parse(src)
+	if err != nil {
+		t.Fatalf("parse error: %v", err)
+	}
+	chunk, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatalf("compile error: %v", err)
+	}
+	v := vm.New()
+	builtins.Install(v, &bytes.Buffer{}, strings.NewReader(""))
+	if err := v.Run(chunk); err == nil || !strings.Contains(err.Error(), "maximum recursion depth exceeded") {
+		t.Fatalf("expected max recursion depth error, got %v", err)
+	}
+}
