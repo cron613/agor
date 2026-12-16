@@ -7,6 +7,7 @@ package vm
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -705,6 +706,14 @@ func isHashable(v any) bool {
 // both be wrong; the call just isn't cached that time). Each part is
 // tagged with a one-letter type prefix so e.g. the int 5, the float 5.0,
 // and the string "5" never collide.
+//
+// Built with strconv rather than fmt.Fprintf: every Fprintf call parses its
+// format string and boxes its argument into an interface at runtime, which
+// measurably outweighs the actual formatting work for something this small
+// and this hot (every memoized call hits this, cache hit or not).
+// strconv.FormatInt/FormatFloat/Quote do the identical formatting (%g's
+// default precision is strconv.FormatFloat's prec=-1; %q on a string is
+// exactly strconv.Quote) without any of that overhead.
 func memoKey(args []any) (string, bool) {
 	var sb strings.Builder
 	for i, a := range args {
@@ -713,7 +722,7 @@ func memoKey(args []any) (string, bool) {
 		}
 		switch v := a.(type) {
 		case nil:
-			sb.WriteString("n")
+			sb.WriteByte('n')
 		case bool:
 			if v {
 				sb.WriteString("b1")
@@ -721,11 +730,14 @@ func memoKey(args []any) (string, bool) {
 				sb.WriteString("b0")
 			}
 		case int64:
-			fmt.Fprintf(&sb, "i%d", v)
+			sb.WriteByte('i')
+			sb.WriteString(strconv.FormatInt(v, 10))
 		case float64:
-			fmt.Fprintf(&sb, "f%g", v)
+			sb.WriteByte('f')
+			sb.WriteString(strconv.FormatFloat(v, 'g', -1, 64))
 		case string:
-			fmt.Fprintf(&sb, "s%q", v)
+			sb.WriteByte('s')
+			sb.WriteString(strconv.Quote(v))
 		default:
 			return "", false
 		}
