@@ -95,13 +95,34 @@ func call_function(fn, args, genv):
 
 # memo_key/has_cached: 캐시에서 "없음"과 "캐시된 값이 none"을 구분하려고
 # 보조 함수를 둔다 (dict.get은 둘 다 none을 돌려주므로).
+# One type() call per arg, same as before fusion -- the first version of
+# this fix front-loaded none/true/false equality checks ahead of it, which
+# actually measured *slower* for the overwhelmingly common int-argument
+# case (three failed comparisons before ever reaching "int"). Ordered int
+# first here since a memoized function's argument is most often one.
+# str() is skipped for string args (it would just return the same string)
+# and for bool/none (cheaper to hardcode than format); the ":" separator
+# the original had between tag and value is dropped too -- one fewer
+# concatenation per arg, and the tag alone already prevents collisions.
 func memo_key(args):
     key = ""
     for a in args:
         t = type(a)
-        if t != "int" and t != "float" and t != "bool" and t != "string" and t != "none":
+        if t == "int":
+            key = key + "i" + str(a) + "\x1f"
+        elif t == "string":
+            key = key + "s" + a + "\x1f"
+        elif t == "float":
+            key = key + "f" + str(a) + "\x1f"
+        elif t == "bool":
+            if a:
+                key = key + "bT\x1f"
+            else:
+                key = key + "bF\x1f"
+        elif t == "none":
+            key = key + "n\x1f"
+        else:
             return none
-        key = key + t + ":" + str(a) + "\x1f"
     return key
 
 func has_cached(cache, key):

@@ -1,0 +1,39 @@
+# memo_key가 str() 호출을 "이미 문자열인 인자"에 대해 생략하는 게 실제로
+# 도움되는지 확인 -- int 인자로는 str() 호출 수가 그대로였으니(차이 없음
+# 확인됨), 이번엔 string 인자로 바로 그 호출 하나를 아끼는 경로를 잰다.
+
+memo func tag_str(s):
+    return s
+
+func bench_native_str(s, repeats):
+    tag_str(s)
+    clock_start()
+    i = 0
+    while i < repeats:
+        tag_str(s)
+        i = i + 1
+    elapsed = clock_stop()
+    print("native  str-memo-cache-hit x" + str(repeats), " elapsed:", elapsed, "sec")
+    return elapsed
+
+func bench_interp_str(s, repeats):
+    src = "memo func tag_str(s):\n    return s\n"
+    genv = make_global_env()
+    parsed = parse(src)
+    eval_program(parsed.get("ast"), genv)
+    fn = genv.get("tag_str")
+    call_function(fn, [s], genv)
+    clock_start()
+    i = 0
+    while i < repeats:
+        call_function(fn, [s], genv)
+        i = i + 1
+    elapsed = clock_stop()
+    print("interp  str-memo-cache-hit x" + str(repeats), " elapsed:", elapsed, "sec")
+    return elapsed
+
+s = "hello world this is a test string"
+repeats = 10000
+t_native = bench_native_str(s, repeats)
+t_interp = bench_interp_str(s, repeats)
+print("str-arg slowdown:", t_interp / t_native, "x")

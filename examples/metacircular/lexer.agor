@@ -5,6 +5,14 @@
 # Agor에는 클래스가 없으니 "렉서 상태"는 평범한 dict(lex)로 들고 다니고,
 # 모든 헬퍼 함수가 그 dict를 인자로 받아 .set()으로 직접 고친다 — dict는
 # 참조 타입이라 헬퍼 안에서 바꾼 게 호출자에게도 그대로 보인다.
+#
+# internal/lexer/lexer.go는 생성 시점에 소스 전체의 "\r\n"을 "\n"으로
+# 한 번에 정규화한다 (`New`의 `strings.ReplaceAll`). 여기선 그 한 방 치환
+# 대신, 공백/탭을 건너뛰는 자리마다 "\r"도 똑같이 건너뛰는 식으로 흉내냈다
+# (`scan_token`과 `handle_indent` 참고) — 결과 토큰은 동일하고, 매번
+# O(n) 문자열을 새로 만들 필요가 없다. 실제로 이 파일 자신이 git
+# 작업 중에 CRLF로 바뀌면서 이 처리가 빠져 있던 게 드러났다(자기 자신을
+# 파싱하는 메타서큘러 테스트가 깨짐).
 
 func is_digit(c):
     return c >= "0" and c <= "9"
@@ -87,7 +95,7 @@ func handle_indent(lex):
 
     if lex_eof(lex):
         return true
-    if lex_peek(lex) == "\n":
+    if lex_peek(lex) == "\n" or lex_peek(lex) == "\r":
         lex_advance(lex)
         lex.set("at_line_start", true)
         return true
@@ -210,7 +218,7 @@ func scan_ident(lex):
 func scan_token(lex):
     r = lex_peek(lex)
 
-    if r == " " or r == "\t":
+    if r == " " or r == "\t" or r == "\r":
         lex_advance(lex)
         return none
     if r == "\n":
