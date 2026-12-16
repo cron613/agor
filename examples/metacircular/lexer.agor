@@ -1,0 +1,365 @@
+# Agor 소스 문자열을 토큰 리스트로 바꾸는, Agor로 쓴 렉서.
+# internal/lexer/lexer.go를 그대로 본떠서, 들여쓰기 기반 INDENT/DEDENT도
+# 똑같이 흉내낸다. 토큰은 {"type": "...", "lit": "...", "line": N} 딕셔너리.
+#
+# Agor에는 클래스가 없으니 "렉서 상태"는 평범한 dict(lex)로 들고 다니고,
+# 모든 헬퍼 함수가 그 dict를 인자로 받아 .set()으로 직접 고친다 — dict는
+# 참조 타입이라 헬퍼 안에서 바꾼 게 호출자에게도 그대로 보인다.
+
+func is_digit(c):
+    return c >= "0" and c <= "9"
+
+func is_alpha(c):
+    return c == "_" or (c >= "a" and c <= "z") or (c >= "A" and c <= "Z")
+
+func is_alnum(c):
+    return is_alpha(c) or is_digit(c)
+
+func new_lexer(src):
+    lex = {}
+    lex.set("src", src)
+    lex.set("n", len(src))
+    lex.set("pos", 0)
+    lex.set("line", 1)
+    lex.set("paren_depth", 0)
+    lex.set("indents", [0])
+    lex.set("at_line_start", true)
+    lex.set("tokens", [])
+    return lex
+
+func lex_eof(lex):
+    return lex.get("pos") >= lex.get("n")
+
+func lex_peek(lex):
+    if lex_eof(lex):
+        return ""
+    return lex.get("src")[lex.get("pos")]
+
+func lex_peek_at(lex, off):
+    p = lex.get("pos") + off
+    if p >= lex.get("n"):
+        return ""
+    return lex.get("src")[p]
+
+func lex_advance(lex):
+    c = lex.get("src")[lex.get("pos")]
+    lex.set("pos", lex.get("pos") + 1)
+    if c == "\n":
+        lex.set("line", lex.get("line") + 1)
+    return c
+
+func lex_emit(lex, typ, lit):
+    tok = {}
+    tok.set("type", typ)
+    tok.set("lit", lit)
+    tok.set("line", lex.get("line"))
+    toks = lex.get("tokens")
+    toks.push(tok)
+
+func lex_last_type(lex):
+    toks = lex.get("tokens")
+    n = len(toks)
+    if n == 0:
+        return "NEWLINE"
+    last = toks[n - 1]
+    return last.get("type")
+
+func lex_fail(lex, msg):
+    if lex.get("error") == none:
+        lex.set("error", msg)
+
+# handle_indent은 새 논리 줄의 선행 공백을 재서 INDENT/DEDENT를 내보낸다.
+# 공백/주석만 있는 줄이면 true(blank)를 돌려줘서 호출자가 그 줄을 건너뛴다.
+func handle_indent(lex):
+    lex.set("at_line_start", false)
+    width = 0
+    while true:
+        c = lex_peek(lex)
+        if c == " ":
+            width = width + 1
+            lex_advance(lex)
+            continue
+        if c == "\t":
+            width = width + 8 - (width % 8)
+            lex_advance(lex)
+            continue
+        break
+
+    if lex_eof(lex):
+        return true
+    if lex_peek(lex) == "\n":
+        lex_advance(lex)
+        lex.set("at_line_start", true)
+        return true
+    if lex_peek(lex) == "#":
+        while not lex_eof(lex) and lex_peek(lex) != "\n":
+            lex_advance(lex)
+        if not lex_eof(lex):
+            lex_advance(lex)
+        lex.set("at_line_start", true)
+        return true
+
+    indents = lex.get("indents")
+    cur = indents[len(indents) - 1]
+    if width > cur:
+        indents.push(width)
+        lex_emit(lex, "INDENT", "")
+    elif width < cur:
+        while len(indents) > 1 and indents[len(indents) - 1] > width:
+            indents.pop()
+            lex_emit(lex, "DEDENT", "")
+        if indents[len(indents) - 1] != width:
+            lex_fail(lex, "indentation mismatch at line " + str(lex.get("line")))
+    return false
+
+func scan_number(lex):
+    s = ""
+    is_float = false
+    while is_digit(lex_peek(lex)):
+        s = s + lex_advance(lex)
+    if lex_peek(lex) == "." and is_digit(lex_peek_at(lex, 1)):
+        is_float = true
+        s = s + lex_advance(lex)
+        while is_digit(lex_peek(lex)):
+            s = s + lex_advance(lex)
+    if is_float:
+        lex_emit(lex, "FLOAT", s)
+    else:
+        lex_emit(lex, "INT", s)
+
+func scan_string(lex, quote):
+    lex_advance(lex)
+    s = ""
+    while true:
+        if lex_eof(lex):
+            lex_fail(lex, "unterminated string literal at line " + str(lex.get("line")))
+            return none
+        r = lex_peek(lex)
+        if r == quote:
+            lex_advance(lex)
+            break
+        if r == "\n":
+            lex_fail(lex, "unterminated string literal at line " + str(lex.get("line")))
+            return none
+        if r == "\\":
+            lex_advance(lex)
+            esc = lex_advance(lex)
+            if esc == "n":
+                s = s + "\n"
+            elif esc == "t":
+                s = s + "\t"
+            elif esc == "r":
+                s = s + "\r"
+            elif esc == "\\":
+                s = s + "\\"
+            elif esc == "\"":
+                s = s + "\""
+            elif esc == "'":
+                s = s + "'"
+            else:
+                s = s + esc
+            continue
+        s = s + lex_advance(lex)
+    lex_emit(lex, "STRING", s)
+
+func lookup_ident(word):
+    if word == "func":
+        return "FUNC"
+    elif word == "if":
+        return "IF"
+    elif word == "elif":
+        return "ELIF"
+    elif word == "else":
+        return "ELSE"
+    elif word == "while":
+        return "WHILE"
+    elif word == "for":
+        return "FOR"
+    elif word == "in":
+        return "IN"
+    elif word == "return":
+        return "RETURN"
+    elif word == "true":
+        return "TRUE"
+    elif word == "false":
+        return "FALSE"
+    elif word == "none":
+        return "NONE"
+    elif word == "and":
+        return "AND"
+    elif word == "or":
+        return "OR"
+    elif word == "not":
+        return "NOT"
+    elif word == "break":
+        return "BREAK"
+    elif word == "continue":
+        return "CONTINUE"
+    elif word == "spawn":
+        return "SPAWN"
+    elif word == "memo":
+        return "MEMO"
+    return "IDENT"
+
+func scan_ident(lex):
+    s = ""
+    while is_alnum(lex_peek(lex)):
+        s = s + lex_advance(lex)
+    lex_emit(lex, lookup_ident(s), s)
+
+func scan_token(lex):
+    r = lex_peek(lex)
+
+    if r == " " or r == "\t":
+        lex_advance(lex)
+        return none
+    if r == "\n":
+        lex_advance(lex)
+        if lex.get("paren_depth") > 0:
+            return none
+        lex.set("at_line_start", true)
+        if lex_last_type(lex) != "NEWLINE":
+            lex_emit(lex, "NEWLINE", "")
+        return none
+    if r == "#":
+        while not lex_eof(lex) and lex_peek(lex) != "\n":
+            lex_advance(lex)
+        return none
+    if is_digit(r):
+        scan_number(lex)
+        return none
+    if r == "\"" or r == "'":
+        scan_string(lex, r)
+        return none
+    if is_alpha(r):
+        scan_ident(lex)
+        return none
+
+    two = r + lex_peek_at(lex, 1)
+    if two == "==":
+        lex_advance(lex)
+        lex_advance(lex)
+        lex_emit(lex, "EQ", two)
+        return none
+    if two == "!=":
+        lex_advance(lex)
+        lex_advance(lex)
+        lex_emit(lex, "NEQ", two)
+        return none
+    if two == "<=":
+        lex_advance(lex)
+        lex_advance(lex)
+        lex_emit(lex, "LE", two)
+        return none
+    if two == ">=":
+        lex_advance(lex)
+        lex_advance(lex)
+        lex_emit(lex, "GE", two)
+        return none
+
+    if r == "+":
+        lex_advance(lex)
+        lex_emit(lex, "PLUS", r)
+        return none
+    if r == "-":
+        lex_advance(lex)
+        lex_emit(lex, "MINUS", r)
+        return none
+    if r == "*":
+        lex_advance(lex)
+        lex_emit(lex, "STAR", r)
+        return none
+    if r == "/":
+        lex_advance(lex)
+        lex_emit(lex, "SLASH", r)
+        return none
+    if r == "%":
+        lex_advance(lex)
+        lex_emit(lex, "PERCENT", r)
+        return none
+    if r == "=":
+        lex_advance(lex)
+        lex_emit(lex, "ASSIGN", r)
+        return none
+    if r == "<":
+        lex_advance(lex)
+        lex_emit(lex, "LT", r)
+        return none
+    if r == ">":
+        lex_advance(lex)
+        lex_emit(lex, "GT", r)
+        return none
+    if r == ",":
+        lex_advance(lex)
+        lex_emit(lex, "COMMA", r)
+        return none
+    if r == ":":
+        lex_advance(lex)
+        lex_emit(lex, "COLON", r)
+        return none
+    if r == ".":
+        lex_advance(lex)
+        lex_emit(lex, "DOT", r)
+        return none
+    if r == "(":
+        lex_advance(lex)
+        lex.set("paren_depth", lex.get("paren_depth") + 1)
+        lex_emit(lex, "LPAREN", r)
+        return none
+    if r == ")":
+        lex_advance(lex)
+        if lex.get("paren_depth") > 0:
+            lex.set("paren_depth", lex.get("paren_depth") - 1)
+        lex_emit(lex, "RPAREN", r)
+        return none
+    if r == "[":
+        lex_advance(lex)
+        lex.set("paren_depth", lex.get("paren_depth") + 1)
+        lex_emit(lex, "LBRACKET", r)
+        return none
+    if r == "]":
+        lex_advance(lex)
+        if lex.get("paren_depth") > 0:
+            lex.set("paren_depth", lex.get("paren_depth") - 1)
+        lex_emit(lex, "RBRACKET", r)
+        return none
+    if r == "{":
+        lex_advance(lex)
+        lex.set("paren_depth", lex.get("paren_depth") + 1)
+        lex_emit(lex, "LBRACE", r)
+        return none
+    if r == "}":
+        lex_advance(lex)
+        if lex.get("paren_depth") > 0:
+            lex.set("paren_depth", lex.get("paren_depth") - 1)
+        lex_emit(lex, "RBRACE", r)
+        return none
+
+    lex_fail(lex, "unexpected character " + r + " at line " + str(lex.get("line")))
+    lex_advance(lex)
+
+# tokenize는 lex 상태 dict 전체를 돌려준다: lex.get("tokens")가 토큰 리스트,
+# lex.get("error")가 none이 아니면 그 메시지가 치명적 어휘 오류.
+func tokenize(src):
+    lex = new_lexer(src)
+    while true:
+        if lex.get("error") != none:
+            return lex
+        if lex.get("at_line_start") and lex.get("paren_depth") == 0:
+            blank = handle_indent(lex)
+            if lex.get("error") != none:
+                return lex
+            if blank:
+                continue
+        if lex_eof(lex):
+            break
+        scan_token(lex)
+
+    if lex_last_type(lex) != "NEWLINE":
+        lex_emit(lex, "NEWLINE", "")
+    indents = lex.get("indents")
+    while len(indents) > 1:
+        indents.pop()
+        lex_emit(lex, "DEDENT", "")
+    lex_emit(lex, "EOF", "")
+    return lex

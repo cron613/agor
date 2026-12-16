@@ -1,0 +1,15 @@
+# lexer.agor 수동 테스트: 한 파일로 합쳐서 agor run으로 돌려본다.
+# (실제 프로젝트에선 모듈 시스템이 없어서 파일을 이어붙여 테스트한다.)
+
+func dump(src):
+    lex = tokenize(src)
+    if lex.get("error") != none:
+        print("ERROR:", lex.get("error"))
+        return none
+    for t in lex.get("tokens"):
+        print(t.get("type"), t.get("lit"))
+    print("---")
+
+dump("x = 1 + 2\n")
+dump("if x < 3:\n    print(x)\nelse:\n    print(\"big\")\n")
+dump("func f(n):\n    return n - 1\n")
