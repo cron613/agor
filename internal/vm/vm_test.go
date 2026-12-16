@@ -217,3 +217,39 @@ func TestUndefinedNameError(t *testing.T) {
 		t.Fatal("expected undefined name error")
 	}
 }
+
+// TestFusedSuperinstructionsMatchUnfusedSemantics exercises
+// internal/compiler's LC/LL fusion (see optimize.go's fuseLocalOps and
+// internal/bytecode/opcode.go's doc comment on OpAddLC et al.) end to end
+// through the real VM, not just at the opcode level: recursion (so a fused
+// LT_LC branch condition and two fused SUB_LC argument expressions must
+// still land every jump correctly), local-local fusion, mixed int/float
+// operands (which must still go through binaryArith's slow path, not the
+// int64 fast path), and the error cases a fused instruction must still
+// raise exactly like its unfused form would.
+func TestFusedSuperinstructionsMatchUnfusedSemantics(t *testing.T) {
+	expectOutput(t, "func fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\nprint(fib(12))\n", "144\n")
+	expectOutput(t, "func f(a, b):\n    return a + b\nprint(f(3, 4))\n", "7\n")
+	expectOutput(t, "func f(a, b):\n    return a < b\nprint(f(3, 4))\nprint(f(4, 3))\n", "true\nfalse\n")
+	expectOutput(t, "func f(n):\n    return n + 1.5\nprint(f(2))\n", "3.5\n")
+	expectOutput(t, "func f(a, b):\n    return a * b\nprint(f(2.5, 4))\n", "10.0\n")
+
+	// Must still raise the same runtime error a fused SUB_LC's unfused form
+	// would (the fused path reuses intArith unchanged -- see execFused).
+	// -9223372036854775807-1 folds (at the call site) to the exactly
+	// representable math.MinInt64; passing that in as n is what makes `n -
+	// 1` overflow *inside* f's own fused SUB_LC.
+	prog, err := parser.Parse("func f(n):\n    return n - 1\nprint(f(-9223372036854775807 - 1))\n")
+	if err != nil {
+		t.Fatalf("parse error: %v", err)
+	}
+	chunk, err := compiler.Compile(prog)
+	if err != nil {
+		t.Fatalf("compile error: %v", err)
+	}
+	v := vm.New()
+	builtins.Install(v, &bytes.Buffer{}, strings.NewReader(""))
+	if err := v.Run(chunk); err == nil || !strings.Contains(err.Error(), "integer overflow") {
+		t.Fatalf("expected integer overflow through the fused SUB_LC path, got %v", err)
+	}
+}

@@ -303,6 +303,17 @@ func (vm *VM) loop() error {
 			}
 			vm.push(res)
 
+		case bytecode.OpAddLC, bytecode.OpSubLC, bytecode.OpMulLC, bytecode.OpLtLC, bytecode.OpGtLC, bytecode.OpLeLC, bytecode.OpGeLC:
+			lo, hi := bytecode.UnpackAB(instr.A)
+			if err := vm.execFused(instr, vm.locals[f.localsBase+int(lo)], f.chunk.Constants[hi]); err != nil {
+				return err
+			}
+		case bytecode.OpAddLL, bytecode.OpSubLL, bytecode.OpMulLL, bytecode.OpLtLL, bytecode.OpGtLL, bytecode.OpLeLL, bytecode.OpGeLL:
+			lo, hi := bytecode.UnpackAB(instr.A)
+			if err := vm.execFused(instr, vm.locals[f.localsBase+int(lo)], vm.locals[f.localsBase+int(hi)]); err != nil {
+				return err
+			}
+
 		case bytecode.OpNeg:
 			a := vm.pop()
 			switch x := a.(type) {

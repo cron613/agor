@@ -16,6 +16,7 @@ import (
 	"agor/internal/bytecode"
 	"agor/internal/checker"
 	"agor/internal/compiler"
+	"agor/internal/ir"
 	"agor/internal/parser"
 	"agor/internal/vm"
 
@@ -31,6 +32,7 @@ Usage:
   agor build <file.agor> [-o FILE]       compile source to a .agorc file
   agor exec <file.agorc> [--max-steps N] run a compiled bytecode file
   agor check <file.agor> [--quiet]       report static-analysis issues
+  agor irdump <file.agor>                print internal/ir's IR for source (Phase 1, analysis only)
   agor repl                              start the interactive shell
   agor version                           print the CLI version
   agor help [command]                    print this help text
@@ -57,6 +59,8 @@ func main() {
 		err = cmdExec(os.Args[2:])
 	case "check":
 		err = cmdCheck(os.Args[2:])
+	case "irdump":
+		err = cmdIRDump(os.Args[2:])
 	case "repl":
 		err = cmdRepl()
 	case "version", "--version", "-v":
@@ -192,6 +196,30 @@ func cmdCheck(args []string) error {
 		return fmt.Errorf("%d error(s), %d warning(s)", errCount, len(issues)-errCount)
 	}
 	fmt.Printf("%d warning(s)\n", len(issues))
+	return nil
+}
+
+// cmdIRDump parses and lowers a file to internal/ir's IR and prints it --
+// a read-only pipeline tap like cmdCheck, not a new execution path.
+// internal/compiler and internal/vm are untouched by this command; see
+// internal/ir's package doc for why the IR doesn't feed execution yet.
+func cmdIRDump(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: agor irdump <file.agor>")
+	}
+	src, err := os.ReadFile(args[0])
+	if err != nil {
+		return err
+	}
+	prog, err := parser.Parse(string(src))
+	if err != nil {
+		return err
+	}
+	mod, err := ir.Build(prog)
+	if err != nil {
+		return err
+	}
+	fmt.Print(ir.DumpModule(mod))
 	return nil
 }
 

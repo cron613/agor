@@ -30,11 +30,109 @@ func optimizeChunk(c *bytecode.Chunk) {
 	// always terminates.
 	for foldConstants(c) {
 	}
+	// fuseLocalOps runs after folding reaches a fixed point so a pattern
+	// like `1 + 2` (already a single CONST by then) is never mistaken for
+	// one it isn't; it only ever replaces a LOAD_LOCAL-headed window with
+	// one of its own superinstructions, which can't expose a *new*
+	// constant-foldable pattern, so one pass suffices (see its doc comment).
+	fuseLocalOps(c)
 	for _, k := range c.Constants {
 		if proto, ok := k.(*bytecode.FunctionProto); ok {
 			optimizeChunk(proto.Chunk)
 		}
 	}
+}
+
+// fuseLocalOps collapses "LOAD_LOCAL; CONST; <op>" and "LOAD_LOCAL;
+// LOAD_LOCAL; <op>" -- for op in {ADD, SUB, MUL, LT, GT, LE, GE} -- into one
+// of bytecode's LC/LL superinstructions (see their doc comment in
+// internal/bytecode/opcode.go). This is safe by the same invariant
+// foldConstants already relies on: internal/compiler never emits a jump
+// target in the *middle* of a single expression's instruction sequence
+// (jump targets only ever land at statement/block boundaries), so a window
+// of three instructions the compiler emitted back-to-back for one
+// expression can never be entered partway through -- replacing it in place
+// (same positions, so no jump target elsewhere needs repatching) can only
+// change what happens if entered at its first instruction, which is exactly
+// what's being replaced.
+//
+// Unlike foldConstants this only needs one pass: the two instructions a
+// fusion consumes are turned into OpNop, which never starts a new LC/LL
+// window (OpNop isn't OpLoadLocal), and the fused instruction's own result
+// still ends up on the stack exactly where the unfused sequence would have
+// left it, so a *following* window (e.g. the outer `+` in `(a+b)+c`) is
+// completely unaffected and still matches or doesn't on its own terms.
+func fuseLocalOps(c *bytecode.Chunk) {
+	code := c.Code
+	for i := 0; i+2 < len(code); i++ {
+		if code[i].Op != bytecode.OpLoadLocal {
+			continue
+		}
+		j, k := i+1, i+2
+		localA := code[i].A
+		if !bytecode.FitsAB(localA) {
+			continue
+		}
+
+		switch code[j].Op {
+		case bytecode.OpConst:
+			op, ok := fusedLC(code[k].Op)
+			if !ok || !bytecode.FitsAB(code[j].A) {
+				continue
+			}
+			code[i] = bytecode.Instruction{Op: op, A: bytecode.PackAB(localA, code[j].A), Line: code[i].Line}
+			code[j] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[j].Line}
+			code[k] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[k].Line}
+		case bytecode.OpLoadLocal:
+			op, ok := fusedLL(code[k].Op)
+			if !ok || !bytecode.FitsAB(code[j].A) {
+				continue
+			}
+			code[i] = bytecode.Instruction{Op: op, A: bytecode.PackAB(localA, code[j].A), Line: code[i].Line}
+			code[j] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[j].Line}
+			code[k] = bytecode.Instruction{Op: bytecode.OpNop, Line: code[k].Line}
+		}
+	}
+}
+
+func fusedLC(op bytecode.Op) (bytecode.Op, bool) {
+	switch op {
+	case bytecode.OpAdd:
+		return bytecode.OpAddLC, true
+	case bytecode.OpSub:
+		return bytecode.OpSubLC, true
+	case bytecode.OpMul:
+		return bytecode.OpMulLC, true
+	case bytecode.OpLt:
+		return bytecode.OpLtLC, true
+	case bytecode.OpGt:
+		return bytecode.OpGtLC, true
+	case bytecode.OpLe:
+		return bytecode.OpLeLC, true
+	case bytecode.OpGe:
+		return bytecode.OpGeLC, true
+	}
+	return 0, false
+}
+
+func fusedLL(op bytecode.Op) (bytecode.Op, bool) {
+	switch op {
+	case bytecode.OpAdd:
+		return bytecode.OpAddLL, true
+	case bytecode.OpSub:
+		return bytecode.OpSubLL, true
+	case bytecode.OpMul:
+		return bytecode.OpMulLL, true
+	case bytecode.OpLt:
+		return bytecode.OpLtLL, true
+	case bytecode.OpGt:
+		return bytecode.OpGtLL, true
+	case bytecode.OpLe:
+		return bytecode.OpLeLL, true
+	case bytecode.OpGe:
+		return bytecode.OpGeLL, true
+	}
+	return 0, false
 }
 
 // nextReal returns the index of the next non-OpNop instruction at or after

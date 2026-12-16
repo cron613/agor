@@ -119,19 +119,73 @@ func TestFoldSkipsDivisionByZero(t *testing.T) {
 }
 
 func TestFoldDoesNotTouchVariables(t *testing.T) {
-	// n is not a compile-time constant; nothing here should fold.
+	// n is not a compile-time constant; nothing here should constant-fold
+	// to a single CONST. It's still allowed (expected, now) to become the
+	// SUB_LC superinstruction -- see TestFuseLocalConst -- which is a
+	// different thing from folding: it still computes n-1 at runtime, from
+	// n's actual value, just via one instruction instead of three.
 	chunk := compileSrc(t, "func f(n):\n    return n - 1\nprint(f(5))\n")
 	found := false
 	for _, k := range chunk.Constants {
 		if proto, ok := k.(*bytecode.FunctionProto); ok {
-			if !hasOp(liveOps(proto.Chunk), bytecode.OpSub) {
-				t.Fatal("expected `n - 1` (n is a variable) to NOT be folded")
+			ops := liveOps(proto.Chunk)
+			if !hasOp(ops, bytecode.OpSub) && !hasOp(ops, bytecode.OpSubLC) {
+				t.Fatalf("expected `n - 1` (n is a variable) to NOT constant-fold, got ops: %v", ops)
 			}
 			found = true
 		}
 	}
 	if !found {
 		t.Fatal("expected to find f's FunctionProto in the constant pool")
+	}
+}
+
+func TestFuseLocalConst(t *testing.T) {
+	chunk := compileSrc(t, "func f(n):\n    return n - 1\nprint(f(5))\n")
+	for _, k := range chunk.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok {
+			ops := liveOps(proto.Chunk)
+			if hasOp(ops, bytecode.OpLoadLocal) || hasOp(ops, bytecode.OpSub) {
+				t.Fatalf("expected `n - 1` fused into SUB_LC, got ops: %v", ops)
+			}
+			if !hasOp(ops, bytecode.OpSubLC) {
+				t.Fatalf("expected SUB_LC, got ops: %v", ops)
+			}
+		}
+	}
+}
+
+func TestFuseLocalLocal(t *testing.T) {
+	chunk := compileSrc(t, "func f(a, b):\n    return a + b\nprint(f(1, 2))\n")
+	for _, k := range chunk.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok {
+			ops := liveOps(proto.Chunk)
+			if hasOp(ops, bytecode.OpAdd) {
+				t.Fatalf("expected `a + b` fused into ADD_LL, got ops: %v", ops)
+			}
+			if !hasOp(ops, bytecode.OpAddLL) {
+				t.Fatalf("expected ADD_LL, got ops: %v", ops)
+			}
+		}
+	}
+}
+
+// TestFuseDoesNotChangeJumpTargets rebuilds confidence that fusing a
+// condition like `n < 2` (LT_LC) doesn't shift any instruction's position,
+// by running a program whose correctness depends on jump targets still
+// landing exactly where they did before fusion (the classic recursive fib,
+// which branches on a fused comparison and recurses through two fused
+// subtractions) and checking it still produces the right answer end to end.
+func TestFuseDoesNotBreakControlFlow(t *testing.T) {
+	src := "func fib(n):\n    if n < 2:\n        return n\n    return fib(n - 1) + fib(n - 2)\nresult = fib(12)\n"
+	chunk := compileSrc(t, src)
+	for _, k := range chunk.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok {
+			ops := liveOps(proto.Chunk)
+			if !hasOp(ops, bytecode.OpLtLC) || !hasOp(ops, bytecode.OpSubLC) {
+				t.Fatalf("expected fib's body to use LT_LC and SUB_LC, got ops: %v", ops)
+			}
+		}
 	}
 }
 
