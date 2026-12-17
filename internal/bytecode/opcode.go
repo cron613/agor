@@ -61,6 +61,9 @@ const (
 	// TRUE/FALSE plus OpNops, keeping the instruction count — and so every
 	// absolute jump target elsewhere in the chunk — unchanged.
 	OpNop
+	OpMakeClosure // A = FunctionProto constant; pops captured local values in proto capture order
+	OpDeclareGlobal
+	OpDeclareLocal
 
 	// The LC/LL families below are superinstructions: the compiler's
 	// fuseLocalOps pass (internal/compiler/optimize.go) collapses the very
@@ -75,6 +78,9 @@ const (
 	// internal/vm's execFused reuses the same intArith/binaryArith/
 	// intCompare/compare helpers the unfused opcodes use, just with
 	// operands fetched from locals/constants directly instead of the stack.
+	// They are declared after every opcode that already shipped (including
+	// OpMakeClosure/OpDeclareGlobal/OpDeclareLocal above), so adding them
+	// never renumbers a value an existing .agorc was compiled against.
 	OpAddLC
 	OpSubLC
 	OpMulLC
@@ -106,7 +112,7 @@ var opNames = map[Op]string{
 	OpGetIndex: "GET_INDEX", OpSetIndex: "SET_INDEX", OpGetAttr: "GET_ATTR",
 	OpCall: "CALL", OpSpawn: "SPAWN", OpReturn: "RETURN", OpMakeFunction: "MAKE_FUNCTION",
 	OpGetIter: "GET_ITER", OpForIter: "FOR_ITER", OpHalt: "HALT",
-	OpNop: "NOP",
+	OpNop: "NOP", OpMakeClosure: "MAKE_CLOSURE", OpDeclareGlobal:"DECLARE_GLOBAL", OpDeclareLocal:"DECLARE_LOCAL",
 	OpAddLC: "ADD_LC", OpSubLC: "SUB_LC", OpMulLC: "MUL_LC",
 	OpLtLC: "LT_LC", OpGtLC: "GT_LC", OpLeLC: "LE_LC", OpGeLC: "GE_LC",
 	OpAddLL: "ADD_LL", OpSubLL: "SUB_LL", OpMulLL: "MUL_LL",

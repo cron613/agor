@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Where thought becomes execution. Discover Agor, an independent programming language with its own compiler, bytecode and virtual machine.">
+<meta name="theme-color" content="#10161d">
+<title>Agor — Official Website</title>
+<link rel="canonical" href="https://cron613.github.io/agor/">
+<link rel="icon" href="agor-mark.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agor">
+<meta name="author" content="cron613">
+<meta name="publisher" content="MIA Foundation (independent project group)">
+<meta property="og:title" content="Agor — Where thought becomes execution">
+<meta property="og:description" content="Where thought becomes execution. Discover Agor, an independent programming language with its own compiler, bytecode and virtual machine.">
+<meta property="og:url" content="https://cron613.github.io/agor/">
+<meta property="og:image" content="https://cron613.github.io/agor/agor-social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Agor language project identity">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agor — Where thought becomes execution">
+<meta name="twitter:description" content="Where thought becomes execution. Discover Agor, an independent programming language with its own compiler, bytecode and virtual machine.">
+<meta name="twitter:image" content="https://cron613.github.io/agor/agor-social.png">
+<link rel="stylesheet" href="download.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap nav"><a class="brand" href="./"><img src="agor-mark.svg" width="32" height="32" alt=""> <span class="brand-word">AGOR</span></a><nav aria-label="Main navigation"><a href="foundation/">MIA Foundation</a><a href="#download">Download</a><a href="#start">Get started</a><a href="https://github.com/cron613/agor/blob/master/LANGUAGE.md">Docs</a><a href="https://github.com/cron613/agor">GitHub ↗</a></nav></div></header>
+<main id="main" class="wrap">
+<section class="hero"><div><p class="eyebrow"><span class="dot"></span> THE AGOR PROJECT / MIA FOUNDATION</p><h1>Where thought<br>becomes execution<span class="hero-period">.</span></h1><p class="lead">A Python-like programming language with its own compiler, bytecode and virtual machine. Built in Go.</p><div class="actions"><a class="btn primary" href="https://github.com/cron613/agor/archive/refs/heads/master.zip">Download source ZIP <span aria-hidden="true">↓</span></a><a class="btn" href="#start">Build &amp; run</a></div><p class="note">Source distribution · Go required · Windows, macOS and Linux</p><p class="affiliation">A project of <a href="foundation/">MIA Foundation</a><br><span>Founded and maintained by <a href="https://github.com/cron613">cron613</a>.</span></p></div><div class="codecard"><div class="codehead"><span>example.agor</span><span>AGOR / SOURCE</span></div><pre><code><span class="kw">memo func</span> fib(n):
+    <span class="kw">if</span> n &lt; 2:
+        <span class="kw">return</span> n
+    <span class="kw">return</span> fib(n - 1) + fib(n - 2)
+
+tasks = [<span class="kw">spawn</span> fib(30), <span class="kw">spawn</span> fib(31)]
+<span class="fn">print</span>(sum(wait_all(tasks)))</code></pre></div></section>
+<section id="download"><div class="sectiontop"><div><p class="eyebrow">01 / DISTRIBUTION</p><h2>Get Agor</h2></div><a href="https://github.com/cron613/agor/releases">View releases ↗</a></div><p class="muted">Build the CLI from source for your operating system. These links download the same portable source archive, not native installers.</p><div class="platforms">
+<article><div class="os">WIN</div><h3>Windows</h3><p>Source archive · ZIP</p><a class="btn" href="https://github.com/cron613/agor/archive/refs/heads/master.zip">Download source ↓</a></article>
+<article><div class="os">MAC</div><h3>macOS</h3><p>Source archive · ZIP</p><a class="btn" href="https://github.com/cron613/agor/archive/refs/heads/master.zip">Download source ↓</a></article>
+<article><div class="os">LNX</div><h3>Linux</h3><p>Source archive · ZIP</p><a class="btn" href="https://github.com/cron613/agor/archive/refs/heads/master.zip">Download source ↓</a></article>
+</div><div class="release"><div><h3>Published binary releases</h3><p id="release-status" role="status">Check the release archive for available builds.</p><div id="release-assets"></div></div><a class="btn" href="https://github.com/cron613/agor/releases">Release archive ↗</a></div></section>
+<section id="start"><p class="eyebrow">02 / QUICK START</p><h2>From source to running code.</h2><p class="muted">Install the <a href="https://go.dev/dl/">Go toolchain</a> (see <a href="https://github.com/cron613/agor/blob/master/go.mod">go.mod</a> for the required version), then extract the ZIP and open a terminal in the project directory.</p><div class="builds"><article><h3>Windows · PowerShell</h3><pre><code>go build -o agor.exe ./cmd/agor
+.\agor.exe run examples/fib.agor</code></pre><button data-copy="windows">Copy commands</button></article><article><h3>macOS / Linux</h3><pre><code>go build -o agor ./cmd/agor
+./agor run examples/fib.agor</code></pre><button data-copy="unix">Copy commands</button></article></div><p id="copy-status" role="status" class="note"></p></section>
+<section><p class="eyebrow">03 / LANGUAGE</p><h2>One language. One runtime.</h2><div class="features"><article><h3>Readable syntax</h3><p>Indentation-based control flow, functions, lists and dictionaries.</p></article><article><h3>Custom bytecode</h3><p>Compile to .agorc files or run directly with the same VM.</p></article><article><h3>Concurrent tasks</h3><p>Spawn calls and collect results with task handles.</p></article><article><h3>Static diagnostics</h3><p>Check names, arity and structural control flow before execution.</p></article></div><div class="actions"><a class="btn" href="https://github.com/cron613/agor/blob/master/LANGUAGE.md">Language reference ↗</a><a class="btn" href="https://github.com/cron613/agor/tree/master/stdlib">Standard library ↗</a><a class="btn" href="flight-experience.html">Flight console &amp; playground ↗</a></div></section>
+</main><footer><div class="wrap foot"><div><strong>THE AGOR PROJECT</strong><p>Where thought becomes execution.</p><p>A project of <a href="foundation/">MIA Foundation</a>.</p><p class="note">An independent, individually maintained project group; not a registered legal entity.</p></div><nav aria-label="Project links"><a href="foundation/">MIA Foundation</a><a href="https://github.com/Mia-Faundation">MIA on GitHub</a><a href="https://github.com/cron613/agor">Source repository</a><a href="https://github.com/cron613/agor/issues">Report an issue</a><a href="https://github.com/cron613/agor/releases">Releases</a></nav></div></footer><script src="download.js" defer></script>
+</body></html>

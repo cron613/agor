@@ -6,3 +6,7 @@ web/node_modules/
 # Profiling artifacts
 /coverage.out
 /cpu.prof
+
+# Python bytecode from the analytics tooling
+__pycache__/
+*.pyc

@@ -1,0 +1,17 @@
+func square(value):
+    return value * value
+
+tasks = []
+for value in range(1, 6):
+    tasks.push(spawn square(value))
+
+# wait_all preserves the order of the task list.
+results = wait_all(tasks)
+print("squares:", results)
+print("sum:", sum(results))
+
+# A task can also be inspected and joined individually.
+pending = spawn square(12)
+if not pending.done():
+    print("task is still running")
+print("task result:", pending.wait())

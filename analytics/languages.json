@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "percentageBasis": "bytes",
+  "codeLinePolicy": "A code line is any non-blank line. Blank lines and comment-only lines are counted separately.",
+  "defaultCategory": "implementation",
+  "languages": [
+    {
+      "name": "Agor",
+      "color": "#7857D6",
+      "extensions": [".agor"],
+      "filenames": [],
+      "commentPrefixes": ["#"]
+    },
+    {
+      "name": "Go",
+      "color": "#00ADD8",
+      "extensions": [".go"],
+      "filenames": [],
+      "commentPrefixes": ["//"]
+    },
+    {
+      "name": "TypeScript",
+      "color": "#3178C6",
+      "extensions": [".ts", ".tsx", ".mts"],
+      "filenames": [],
+      "commentPrefixes": ["//"]
+    },
+    {
+      "name": "JavaScript",
+      "color": "#F1E05A",
+      "extensions": [".js", ".jsx", ".mjs", ".cjs"],
+      "filenames": [],
+      "commentPrefixes": ["//"]
+    },
+    {
+      "name": "HTML",
+      "color": "#E34C26",
+      "extensions": [".html", ".htm"],
+      "filenames": [],
+      "commentPrefixes": ["<!--"]
+    },
+    {
+      "name": "Python",
+      "color": "#3572A5",
+      "extensions": [".py"],
+      "filenames": [],
+      "commentPrefixes": ["#"]
+    },
+    {
+      "name": "Batchfile",
+      "color": "#C1F12E",
+      "extensions": [".bat", ".cmd"],
+      "filenames": [],
+      "commentPrefixes": ["REM ", "rem ", "::"]
+    }
+  ],
+  "exclude": {
+    "directories": [
+      "node_modules",
+      "bower_components",
+      "vendor",
+      "dist",
+      "build",
+      "out",
+      "target",
+      ".zig-cache",
+      "zig-out",
+      ".cache",
+      "__pycache__",
+      ".venv",
+      "venv",
+      ".next",
+      ".nuxt",
+      ".gradle",
+      "coverage",
+      ".idea",
+      ".vscode"
+    ],
+    "files": [
+      "package-lock.json",
+      "yarn.lock",
+      "pnpm-lock.yaml",
+      "go.sum",
+      "Cargo.lock",
+      "poetry.lock",
+      "composer.lock",
+      ".DS_Store",
+      "web/wasm_exec.js",
+      "web/main.js"
+    ],
+    "patterns": [
+      "*.min.js",
+      "*.min.css",
+      "*.pb.go",
+      "*_generated.go",
+      "zz_generated*.go",
+      "*.gen.go",
+      "*.generated.*"
+    ],
+    "binaryExtensions": [
+      ".wasm",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".gif",
+      ".ico",
+      ".webp",
+      ".avif",
+      ".pdf",
+      ".zip",
+      ".gz",
+      ".tar",
+      ".jar",
+      ".exe",
+      ".dll",
+      ".so",
+      ".dylib",
+      ".woff",
+      ".woff2",
+      ".ttf",
+      ".otf",
+      ".mp3",
+      ".mp4",
+      ".mov",
+      ".agorc"
+    ]
+  },
+  "categories": [
+    {
+      "name": "test",
+      "directories": ["test", "tests", "__tests__", "testdata", "spec", "specs"],
+      "patterns": ["test", "test.*", "test_*", "*_test.*", "*.test.*", "*.spec.*"]
+    },
+    {
+      "name": "benchmark",
+      "directories": ["bench", "benches", "benchmark", "benchmarks"],
+      "patterns": ["*_bench.*", "*_benchmark.*", "bench_*"]
+    }
+  ]
+}

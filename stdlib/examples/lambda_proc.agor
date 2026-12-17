@@ -1,0 +1,19 @@
+# lambda is an anonymous, single-expression function value.
+double = lambda value: value * 2
+print(double(21))
+
+# Lambdas capture enclosing local values when they are created.
+func make_multiplier(factor):
+    return lambda value: value * factor
+
+triple = make_multiplier(3)
+print(triple(14))
+
+# proc is a named, multi-statement function with an implicit final-expression return.
+proc calculate_total(price, quantity):
+    subtotal = price * quantity
+    tax = subtotal * 0.1
+    subtotal + tax
+
+print(calculate_total(120, 3))
+print(type(calculate_total), type(double))

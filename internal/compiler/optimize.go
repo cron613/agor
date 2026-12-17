@@ -9,9 +9,9 @@ import (
 // optimizeChunk runs constant folding and LC/LL fusion over chunk.Code,
 // then compacts away every OpNop the two left behind (repatching every
 // jump target to match), and recurses into every function constant's own
-// chunk (a compiled program's function bodies live as *bytecode.FunctionProto
-// entries in the top-level chunk's constant pool, never nested more than
-// one level since Agor disallows nested func declarations).
+// chunk. A compiled program's function bodies live as *bytecode.FunctionProto
+// entries in a chunk's constant pool, and lambda/closure prototypes can nest
+// arbitrarily deep, so the recursion follows the source's nesting.
 //
 // foldConstants and fuseLocalOps are each provably safe on their own terms
 // (see their doc comments) and leave OpNop padding instead of actually

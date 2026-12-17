@@ -1,0 +1,27 @@
+# Core Agor standard library examples.
+
+print("Agor standard library")
+
+# Conversion and type inspection.
+count = int("42")
+ratio = float("3.5")
+print(count, ratio, type(count), type(ratio))
+print(str(true), len("Agor"))
+
+# Ranges and numeric aggregation.
+values = [4, 8, 15, 16, 23, 42]
+print("sum:", sum(values))
+print("min:", min(values))
+print("max:", max(values))
+print("range sum:", sum(range(1, 101)))
+
+# Stopwatch.
+clock_start()
+total = sum(range(100000))
+elapsed = clock_stop()
+print("total:", total)
+print("elapsed seconds:", elapsed)
+
+# Random integer examples.
+print("zero-based random:", random(10))
+print("inclusive random:", random(1, 6))

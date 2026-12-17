@@ -94,6 +94,14 @@ func TestKeywordsAndOperators(t *testing.T) {
 	})
 }
 
+func TestProcAndLambdaKeywords(t *testing.T) {
+	assertTypes(t, "proc total(x):\n    x\nf = lambda y: y * 2\n", []TokenType{
+		PROC, IDENT, LPAREN, IDENT, RPAREN, COLON, NEWLINE,
+		INDENT, IDENT, NEWLINE, DEDENT,
+		IDENT, ASSIGN, LAMBDA, IDENT, COLON, IDENT, STAR, INT, NEWLINE, EOF,
+	})
+}
+
 func TestInconsistentIndentError(t *testing.T) {
 	src := "if a:\n   x = 1\n  y = 2\n"
 	if _, err := Tokenize(src); err == nil {
