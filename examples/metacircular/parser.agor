@@ -1,0 +1,566 @@
+# 토큰 리스트를 AST(중첩 dict)로 바꾸는, Agor로 쓴 재귀 하강 파서.
+# internal/parser/parser.go를 그대로 본뜬다. 우선순위 클라이밍 구조도 동일.
+#
+# AST 노드는 전부 {"node": "<종류>", ...} 모양의 dict. 파서 상태 p도
+# lexer.agor와 같은 패턴: dict에 toks/pos/error를 담아 모든 헬퍼에 넘긴다.
+# 에러는 예외가 없으니 p.get("error")에 심어두고, 실패한 파싱 함수는 항상
+# none을 돌려준다 — 호출자는 받은 값이 none이면 바로 전파(return none)한다.
+
+func new_parser(toks):
+    p = {}
+    p.set("toks", toks)
+    p.set("pos", 0)
+    return p
+
+func p_cur(p):
+    toks = p.get("toks")
+    return toks[p.get("pos")]
+
+func p_cur_type(p):
+    return p_cur(p).get("type")
+
+func p_advance(p):
+    toks = p.get("toks")
+    pos = p.get("pos")
+    t = toks[pos]
+    if pos < len(toks) - 1:
+        p.set("pos", pos + 1)
+    return t
+
+func p_check(p, typ):
+    return p_cur_type(p) == typ
+
+func p_accept(p, typ):
+    if p_check(p, typ):
+        return p_advance(p)
+    return none
+
+func p_fail(p, msg):
+    if p.get("error") == none:
+        t = p_cur(p)
+        p.set("error", msg + " (line " + str(t.get("line")) + ", got " + t.get("type") + " " + t.get("lit") + ")")
+
+func p_expect(p, typ):
+    if p_check(p, typ):
+        return p_advance(p)
+    p_fail(p, "expected " + typ)
+    return none
+
+func p_skip_newlines(p):
+    while p_check(p, "NEWLINE"):
+        p_advance(p)
+
+# ---- 노드 생성 헬퍼 ----
+
+func node(kind):
+    n = {}
+    n.set("node", kind)
+    return n
+
+# ---- 프로그램 / 블록 ----
+
+func parse_program(p):
+    prog = node("Program")
+    stmts = []
+    prog.set("stmts", stmts)
+    p_skip_newlines(p)
+    while not p_check(p, "EOF"):
+        if p.get("error") != none:
+            return none
+        s = parse_stmt(p)
+        if s == none:
+            return none
+        stmts.push(s)
+        p_skip_newlines(p)
+    return prog
+
+func parse_block(p):
+    if p_expect(p, "COLON") == none:
+        return none
+    if p_expect(p, "NEWLINE") == none:
+        return none
+    if p_expect(p, "INDENT") == none:
+        return none
+    stmts = []
+    while not p_check(p, "DEDENT") and not p_check(p, "EOF"):
+        s = parse_stmt(p)
+        if s == none:
+            return none
+        stmts.push(s)
+        p_skip_newlines(p)
+    if p_expect(p, "DEDENT") == none:
+        return none
+    return stmts
+
+# ---- 문장 ----
+
+func parse_stmt(p):
+    typ = p_cur_type(p)
+    if typ == "FUNC":
+        return parse_func_decl(p, false)
+    if typ == "MEMO":
+        p_advance(p)
+        if not p_check(p, "FUNC"):
+            p_fail(p, "'memo' must be followed by 'func'")
+            return none
+        return parse_func_decl(p, true)
+    if typ == "IF":
+        return parse_if(p)
+    if typ == "WHILE":
+        return parse_while(p)
+    if typ == "FOR":
+        return parse_for(p)
+    if typ == "RETURN":
+        return parse_return(p)
+    if typ == "BREAK":
+        p_advance(p)
+        if p_expect(p, "NEWLINE") == none:
+            return none
+        return node("BreakStmt")
+    if typ == "CONTINUE":
+        p_advance(p)
+        if p_expect(p, "NEWLINE") == none:
+            return none
+        return node("ContinueStmt")
+    return parse_simple_stmt(p)
+
+func parse_func_decl(p, is_memo):
+    p_advance(p)
+    name = p_expect(p, "IDENT")
+    if name == none:
+        return none
+    if p_expect(p, "LPAREN") == none:
+        return none
+    params = []
+    if not p_check(p, "RPAREN"):
+        while true:
+            id = p_expect(p, "IDENT")
+            if id == none:
+                return none
+            params.push(id.get("lit"))
+            if p_accept(p, "COMMA") == none:
+                break
+    if p_expect(p, "RPAREN") == none:
+        return none
+    body = parse_block(p)
+    if body == none:
+        return none
+    n = node("FuncDecl")
+    n.set("name", name.get("lit"))
+    n.set("params", params)
+    n.set("body", body)
+    n.set("memo", is_memo)
+    return n
+
+func parse_if(p):
+    p_advance(p)
+    cond = parse_expr(p)
+    if cond == none:
+        return none
+    then_body = parse_block(p)
+    if then_body == none:
+        return none
+    n = node("IfStmt")
+    n.set("cond", cond)
+    n.set("then", then_body)
+    elifs = []
+    n.set("elifs", elifs)
+    n.set("else", none)
+    while p_check(p, "ELIF"):
+        p_advance(p)
+        c = parse_expr(p)
+        if c == none:
+            return none
+        b = parse_block(p)
+        if b == none:
+            return none
+        clause = {}
+        clause.set("cond", c)
+        clause.set("body", b)
+        elifs.push(clause)
+    if p_check(p, "ELSE"):
+        p_advance(p)
+        b = parse_block(p)
+        if b == none:
+            return none
+        n.set("else", b)
+    return n
+
+func parse_while(p):
+    p_advance(p)
+    cond = parse_expr(p)
+    if cond == none:
+        return none
+    body = parse_block(p)
+    if body == none:
+        return none
+    n = node("WhileStmt")
+    n.set("cond", cond)
+    n.set("body", body)
+    return n
+
+func parse_for(p):
+    p_advance(p)
+    id = p_expect(p, "IDENT")
+    if id == none:
+        return none
+    if p_expect(p, "IN") == none:
+        return none
+    iter = parse_expr(p)
+    if iter == none:
+        return none
+    body = parse_block(p)
+    if body == none:
+        return none
+    n = node("ForStmt")
+    n.set("var", id.get("lit"))
+    n.set("iter", iter)
+    n.set("body", body)
+    return n
+
+func parse_return(p):
+    p_advance(p)
+    if p_check(p, "NEWLINE"):
+        p_advance(p)
+        n = node("ReturnStmt")
+        n.set("value", none)
+        return n
+    val = parse_expr(p)
+    if val == none:
+        return none
+    if p_expect(p, "NEWLINE") == none:
+        return none
+    n = node("ReturnStmt")
+    n.set("value", val)
+    return n
+
+func parse_simple_stmt(p):
+    x = parse_expr(p)
+    if x == none:
+        return none
+    if p_check(p, "ASSIGN"):
+        xk = x.get("node")
+        if xk != "Ident" and xk != "IndexExpr" and xk != "AttrExpr":
+            p_fail(p, "invalid assignment target")
+            return none
+        p_advance(p)
+        val = parse_expr(p)
+        if val == none:
+            return none
+        if p_expect(p, "NEWLINE") == none:
+            return none
+        n = node("AssignStmt")
+        n.set("target", x)
+        n.set("value", val)
+        return n
+    if p_expect(p, "NEWLINE") == none:
+        return none
+    n = node("ExprStmt")
+    n.set("x", x)
+    return n
+
+# ---- 표현식 (우선순위 클라이밍) ----
+
+func parse_expr(p):
+    return parse_or(p)
+
+func parse_or(p):
+    left = parse_and(p)
+    if left == none:
+        return none
+    while p_check(p, "OR"):
+        p_advance(p)
+        right = parse_and(p)
+        if right == none:
+            return none
+        n = node("BinaryExpr")
+        n.set("op", "or")
+        n.set("left", left)
+        n.set("right", right)
+        left = n
+    return left
+
+func parse_and(p):
+    left = parse_not(p)
+    if left == none:
+        return none
+    while p_check(p, "AND"):
+        p_advance(p)
+        right = parse_not(p)
+        if right == none:
+            return none
+        n = node("BinaryExpr")
+        n.set("op", "and")
+        n.set("left", left)
+        n.set("right", right)
+        left = n
+    return left
+
+func parse_not(p):
+    if p_check(p, "NOT"):
+        p_advance(p)
+        x = parse_not(p)
+        if x == none:
+            return none
+        n = node("UnaryExpr")
+        n.set("op", "not")
+        n.set("x", x)
+        return n
+    return parse_comparison(p)
+
+func cmp_op_for(typ):
+    if typ == "EQ":
+        return "=="
+    if typ == "NEQ":
+        return "!="
+    if typ == "LT":
+        return "<"
+    if typ == "GT":
+        return ">"
+    if typ == "LE":
+        return "<="
+    if typ == "GE":
+        return ">="
+    return none
+
+func parse_comparison(p):
+    left = parse_additive(p)
+    if left == none:
+        return none
+    while true:
+        op = cmp_op_for(p_cur_type(p))
+        if op == none:
+            break
+        p_advance(p)
+        right = parse_additive(p)
+        if right == none:
+            return none
+        n = node("BinaryExpr")
+        n.set("op", op)
+        n.set("left", left)
+        n.set("right", right)
+        left = n
+    return left
+
+func parse_additive(p):
+    left = parse_multiplicative(p)
+    if left == none:
+        return none
+    while p_check(p, "PLUS") or p_check(p, "MINUS"):
+        op = "+"
+        if p_check(p, "MINUS"):
+            op = "-"
+        p_advance(p)
+        right = parse_multiplicative(p)
+        if right == none:
+            return none
+        n = node("BinaryExpr")
+        n.set("op", op)
+        n.set("left", left)
+        n.set("right", right)
+        left = n
+    return left
+
+func mul_op_for(typ):
+    if typ == "STAR":
+        return "*"
+    if typ == "SLASH":
+        return "/"
+    if typ == "PERCENT":
+        return "%"
+    return none
+
+func parse_multiplicative(p):
+    left = parse_unary(p)
+    if left == none:
+        return none
+    while true:
+        op = mul_op_for(p_cur_type(p))
+        if op == none:
+            break
+        p_advance(p)
+        right = parse_unary(p)
+        if right == none:
+            return none
+        n = node("BinaryExpr")
+        n.set("op", op)
+        n.set("left", left)
+        n.set("right", right)
+        left = n
+    return left
+
+func parse_unary(p):
+    if p_check(p, "MINUS"):
+        p_advance(p)
+        x = parse_unary(p)
+        if x == none:
+            return none
+        n = node("UnaryExpr")
+        n.set("op", "-")
+        n.set("x", x)
+        return n
+    if p_check(p, "SPAWN"):
+        p_advance(p)
+        x = parse_unary(p)
+        if x == none:
+            return none
+        if x.get("node") != "CallExpr":
+            p_fail(p, "'spawn' must be followed by a function call")
+            return none
+        n = node("SpawnExpr")
+        n.set("call", x)
+        return n
+    return parse_postfix(p)
+
+func parse_postfix(p):
+    x = parse_primary(p)
+    if x == none:
+        return none
+    while true:
+        typ = p_cur_type(p)
+        if typ == "LPAREN":
+            p_advance(p)
+            args = []
+            if not p_check(p, "RPAREN"):
+                while true:
+                    a = parse_expr(p)
+                    if a == none:
+                        return none
+                    args.push(a)
+                    if p_accept(p, "COMMA") == none:
+                        break
+            if p_expect(p, "RPAREN") == none:
+                return none
+            n = node("CallExpr")
+            n.set("callee", x)
+            n.set("args", args)
+            x = n
+        elif typ == "LBRACKET":
+            p_advance(p)
+            idx = parse_expr(p)
+            if idx == none:
+                return none
+            if p_expect(p, "RBRACKET") == none:
+                return none
+            n = node("IndexExpr")
+            n.set("x", x)
+            n.set("index", idx)
+            x = n
+        elif typ == "DOT":
+            p_advance(p)
+            name = p_expect(p, "IDENT")
+            if name == none:
+                return none
+            n = node("AttrExpr")
+            n.set("x", x)
+            n.set("name", name.get("lit"))
+            x = n
+        else:
+            break
+    return x
+
+func parse_primary(p):
+    t = p_cur(p)
+    typ = t.get("type")
+    if typ == "INT":
+        p_advance(p)
+        n = node("IntLit")
+        n.set("value", int(t.get("lit")))
+        return n
+    if typ == "FLOAT":
+        p_advance(p)
+        n = node("FloatLit")
+        n.set("value", float(t.get("lit")))
+        return n
+    if typ == "STRING":
+        p_advance(p)
+        n = node("StringLit")
+        n.set("value", t.get("lit"))
+        return n
+    if typ == "TRUE":
+        p_advance(p)
+        n = node("BoolLit")
+        n.set("value", true)
+        return n
+    if typ == "FALSE":
+        p_advance(p)
+        n = node("BoolLit")
+        n.set("value", false)
+        return n
+    if typ == "NONE":
+        p_advance(p)
+        return node("NoneLit")
+    if typ == "IDENT":
+        p_advance(p)
+        n = node("Ident")
+        n.set("name", t.get("lit"))
+        return n
+    if typ == "LPAREN":
+        p_advance(p)
+        x = parse_expr(p)
+        if x == none:
+            return none
+        if p_expect(p, "RPAREN") == none:
+            return none
+        return x
+    if typ == "LBRACKET":
+        p_advance(p)
+        elements = []
+        if not p_check(p, "RBRACKET"):
+            while true:
+                e = parse_expr(p)
+                if e == none:
+                    return none
+                elements.push(e)
+                if p_accept(p, "COMMA") == none:
+                    break
+        if p_expect(p, "RBRACKET") == none:
+            return none
+        n = node("ListLit")
+        n.set("elements", elements)
+        return n
+    if typ == "LBRACE":
+        p_advance(p)
+        keys = []
+        values = []
+        if not p_check(p, "RBRACE"):
+            while true:
+                k = parse_expr(p)
+                if k == none:
+                    return none
+                if p_expect(p, "COLON") == none:
+                    return none
+                v = parse_expr(p)
+                if v == none:
+                    return none
+                keys.push(k)
+                values.push(v)
+                if p_accept(p, "COMMA") == none:
+                    break
+        if p_expect(p, "RBRACE") == none:
+            return none
+        n = node("DictLit")
+        n.set("keys", keys)
+        n.set("values", values)
+        return n
+    p_fail(p, "unexpected token")
+    return none
+
+# parse(src)는 {"ok": true, "ast": Program} 또는 {"ok": false, "error": msg}를
+# 돌려준다 -- lexer/parser 양쪽 에러를 한 곳에서 처리하기 위한 얇은 래퍼.
+func parse(src):
+    lex = tokenize(src)
+    result = {}
+    if lex.get("error") != none:
+        result.set("ok", false)
+        result.set("error", lex.get("error"))
+        return result
+    p = new_parser(lex.get("tokens"))
+    prog = parse_program(p)
+    if p.get("error") != none:
+        result.set("ok", false)
+        result.set("error", p.get("error"))
+        return result
+    result.set("ok", true)
+    result.set("ast", prog)
+    return result

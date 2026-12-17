@@ -1,0 +1,70 @@
+# 진짜 메타서큘러 테스트: 이 인터프리터(lexer.agor+parser.agor+eval.agor)
+# 자신의 소스를 "자기 자신으로" 해석해서, 해석된 복사본이 원본과 똑같이
+# 동작하는지 확인한다.
+#
+#   레벨 0: 이 전체 스크립트를 실행하는 진짜 Go VM (컴파일된 바이트코드)
+#   레벨 1: 이 스크립트에 그대로 적힌 tokenize/parse/eval_* 함수들
+#           (레벨 0 위에서 컴파일되어 돌아가는, "진짜" 인터프리터)
+#   레벨 2: 레벨 1이 *자기 소스를 데이터로 읽어서* 해석해 만든,
+#           dict로 표현된 "함수 흉내" 모음 (레벨 1 위에서 인터프리트됨)
+#
+# 레벨 2의 tokenize를 직접 호출해서 레벨 1의 진짜 tokenize와 같은 결과를
+# 내면, "인터프리터가 자기 자신을 해석해서 똑같이 동작하는 복사본을 만들
+# 수 있다"는 메타서큘러리티가 성립한 것.
+
+self_src = read_file("examples/metacircular/lexer.agor")
+self_src = self_src + read_file("examples/metacircular/parser.agor")
+self_src = self_src + read_file("examples/metacircular/eval.agor")
+
+print("self source length:", len(self_src))
+
+# 레벨 1의 진짜 parse()로 레벨 2(자기 자신)를 파싱한다.
+result = parse(self_src)
+if not result.get("ok"):
+    print("SyntaxError parsing self:", result.get("error"))
+else:
+    print("parsed self OK, top-level statement count:", len(result.get("ast").get("stmts")))
+
+    # 레벨 2의 전역 환경: 빌트인만 미리 채우고, 나머지는 전부 자기 소스를
+    # 해석해서 채운다 -- 이게 실행되면 genv2에 tokenize/parse/eval_call 등
+    # ~40개 함수가 "function" kind dict로 전부 들어간다.
+    genv2 = make_global_env()
+    eval_program(result.get("ast"), genv2)
+    print("level-2 genv built; has tokenize:", genv2.get("tokenize") != none)
+    print("level-2 genv built; has eval_call:", genv2.get("eval_call") != none)
+
+    # 레벨 2의 tokenize를 "값"으로 꺼내서, 레벨 1의 call_function으로
+    # 직접 호출한다 -- 이게 핵심: 레벨 2의 코드가 레벨 1 위에서
+    # 인터프리트되어 실행된다.
+    level2_tokenize = genv2.get("tokenize")
+    test_src = "x = 1 + 2 * 3\n"
+    level2_result = call_function(level2_tokenize, [test_src], genv2)
+
+    # 레벨 1의 진짜 tokenize와 비교.
+    level1_result = tokenize(test_src)
+
+    level2_toks = level2_result.get("tokens")
+    level1_toks = level1_result.get("tokens")
+    print("level-1 token count:", len(level1_toks))
+    print("level-2 token count:", len(level2_toks))
+
+    match = len(level1_toks) == len(level2_toks)
+    if match:
+        i = 0
+        while i < len(level1_toks):
+            a = level1_toks[i]
+            b = level2_toks[i]
+            if a.get("type") != b.get("type") or a.get("lit") != b.get("lit"):
+                match = false
+                print("MISMATCH at token", i, a, "vs", b)
+            i = i + 1
+    print("level-1 and level-2 tokenize agree:", match)
+
+    # 한 걸음 더: 레벨 2의 parse (레벨 2의 tokenize까지 안에서 또 쓴다)로
+    # 똑같은 소스를 파싱해서, 레벨 1의 parse와 AST가 같은지도 확인한다.
+    level2_parse = genv2.get("parse")
+    level2_parsed = call_function(level2_parse, [test_src], genv2)
+    level1_parsed = parse(test_src)
+    print("level-1 parse ok:", level1_parsed.get("ok"), " level-2 parse ok:", level2_parsed.get("ok"))
+    print("level-1 AST:", level1_parsed.get("ast"))
+    print("level-2 AST:", level2_parsed.get("ast"))

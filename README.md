@@ -119,29 +119,29 @@ flowchart LR
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/language-stats-dark.svg">
-  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 58.1%, Python 24.5%, JavaScript 7.5%, HTML 7.1%, Agor 1.9%, TypeScript 0.9%, Batchfile 0.0%. 81 files, 10,348 code lines." width="880">
+  <img src="docs/language-stats.svg" alt="Language statistics for cron613/agor: Go 59.5%, Python 17.9%, Agor 11.3%, JavaScript 5.5%, HTML 5.2%, TypeScript 0.6%, Batchfile 0.0%. 99 files, 14,330 code lines." width="880">
 </picture>
 
 <a href="LANGUAGE.md"><img src="docs/agor-badge.svg" alt="Agor language badge" height="28"></a>
 
 | Language | Files | Code lines | Size | Share |
 | --- | ---: | ---: | ---: | ---: |
-| Go | 35 | 7,060 | 208.7 KB | 58.1% |
-| Python | 15 | 2,104 | 88.2 KB | 24.5% |
-| JavaScript | 6 | 617 | 27.1 KB | 7.5% |
-| HTML | 5 | 240 | 25.4 KB | 7.1% |
-| **Agor** | 18 | 227 | 6.9 KB | 1.9% |
-| TypeScript | 1 | 93 | 3.1 KB | 0.9% |
+| Go | 42 | 9,536 | 293.7 KB | 59.5% |
+| Python | 15 | 2,104 | 88.2 KB | 17.9% |
+| **Agor** | 29 | 1,733 | 55.7 KB | 11.3% |
+| JavaScript | 6 | 617 | 27.1 KB | 5.5% |
+| HTML | 5 | 240 | 25.4 KB | 5.2% |
+| TypeScript | 1 | 93 | 3.1 KB | 0.6% |
 | Batchfile | 1 | 7 | 124 B | 0.0% |
-| **Total** | **81** | **10,348** | **359.6 KB** | **100.0%** |
+| **Total** | **99** | **14,330** | **493.3 KB** | **100.0%** |
 
-**Agor:** 227 code lines in 18 files (1.9% of tracked source by bytes) — 191 implementation, 25 test, 11 benchmark.
+**Agor:** 1,733 code lines in 29 files (11.3% of tracked source by bytes) — 1,477 implementation, 142 test, 114 benchmark.
 
 | Category | Files | Code lines | Share of code |
 | --- | ---: | ---: | ---: |
-| Implementation | 48 | 8,175 | 79.0% |
-| Test | 30 | 2,132 | 20.6% |
-| Benchmark | 3 | 41 | 0.4% |
+| Implementation | 57 | 11,162 | 77.9% |
+| Test | 36 | 3,024 | 21.1% |
+| Benchmark | 6 | 144 | 1.0% |
 
 <sub>These figures are calculated by this repository's own analyzer (`analytics/generate.py`) from files tracked by Git, using the language definitions in `analytics/languages.json`. They are separate from GitHub Linguist's language bar, which does not know Agor as a language. Percentages use tracked file bytes; code lines are non-blank lines.</sub>
 <!-- LANG_STATS_END -->

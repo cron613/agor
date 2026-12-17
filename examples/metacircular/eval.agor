@@ -1,0 +1,441 @@
+# AST를 받아 값을 계산하는 평가기. 핵심 전략: 해석되는 프로그램의 값은
+# 그냥 host Agor의 값(int/float/string/bool/none/list/dict)을 그대로 쓴다.
+# 그래서 산술/비교(+, <, and, or)와 for/if의 truthy 판정, list/dict
+# 인덱싱은 host의 연산자를 직접 호출한다 — 오버플로 체크·NaN 처리·반복자
+# 프로토콜을 다시 짤 필요가 없다. 이게 metacircular 인터프리터의 요점.
+#
+# 제어 흐름(return/break/continue)은 예외가 없으니 "신호" dict
+# {"signal": "return"/"break"/"continue", ...}를 문장 평가 함수들이
+# 돌려주는 방식으로 흉내낸다. 평가기 수준에서 `env`는 현재 함수 호출의
+# 지역 변수 dict, `genv`는 전역 dict, `locals_set`은 그 함수의 "이 이름은
+# 지역이다" 표시 dict(없으면 전부 전역) -- internal/compiler의 collectLocals
+# 규칙을 그대로 흉내낸다.
+
+# ---- 지역 변수 프리스캔 (internal/compiler.collectLocals 그대로) ----
+
+func collect_locals(params, body):
+    locals = {}
+    for p in params:
+        locals.set(p, true)
+    collect_locals_walk(locals, body)
+    return locals
+
+func collect_locals_walk(locals, stmts):
+    for s in stmts:
+        kind = s.get("node")
+        if kind == "AssignStmt":
+            target = s.get("target")
+            if target.get("node") == "Ident":
+                locals.set(target.get("name"), true)
+        elif kind == "ForStmt":
+            locals.set(s.get("var"), true)
+            collect_locals_walk(locals, s.get("body"))
+        elif kind == "IfStmt":
+            collect_locals_walk(locals, s.get("then"))
+            for clause in s.get("elifs"):
+                collect_locals_walk(locals, clause.get("body"))
+            else_body = s.get("else")
+            if else_body != none:
+                collect_locals_walk(locals, else_body)
+        elif kind == "WhileStmt":
+            collect_locals_walk(locals, s.get("body"))
+
+func is_local_name(locals_set, name):
+    return locals_set.get(name) != none
+
+func read_var(name, env, genv, locals_set):
+    if is_local_name(locals_set, name):
+        return env.get(name)
+    return genv.get(name)
+
+func write_var(name, value, env, genv, locals_set):
+    if is_local_name(locals_set, name):
+        env.set(name, value)
+    else:
+        genv.set(name, value)
+
+# ---- 함수 값 ----
+
+func make_function(decl):
+    fn = {}
+    fn.set("kind", "function")
+    fn.set("name", decl.get("name"))
+    fn.set("params", decl.get("params"))
+    fn.set("body", decl.get("body"))
+    fn.set("memo", decl.get("memo"))
+    fn.set("locals", collect_locals(decl.get("params"), decl.get("body")))
+    fn.set("cache", {})
+    return fn
+
+func call_function(fn, args, genv):
+    params = fn.get("params")
+    if len(args) != len(params):
+        print("TypeError:", fn.get("name") + "() takes", len(params), "argument(s) but", len(args), "were given")
+        return none
+    is_memo = fn.get("memo")
+    cache = fn.get("cache")
+    key = none
+    if is_memo:
+        key = memo_key(args)
+        if key != none and has_cached(cache, key):
+            return cache.get(key)
+    env = {}
+    i = 0
+    while i < len(params):
+        env.set(params[i], args[i])
+        i = i + 1
+    locals_set = fn.get("locals")
+    sig = eval_block(fn.get("body"), env, genv, locals_set)
+    result = none
+    if sig != none and sig.get("signal") == "return":
+        result = sig.get("value")
+    if is_memo and key != none:
+        cache.set(key, result)
+    return result
+
+# memo_key/has_cached: 캐시에서 "없음"과 "캐시된 값이 none"을 구분하려고
+# 보조 함수를 둔다 (dict.get은 둘 다 none을 돌려주므로).
+# One type() call per arg, same as before fusion -- the first version of
+# this fix front-loaded none/true/false equality checks ahead of it, which
+# actually measured *slower* for the overwhelmingly common int-argument
+# case (three failed comparisons before ever reaching "int"). Ordered int
+# first here since a memoized function's argument is most often one.
+# str() is skipped for string args (it would just return the same string)
+# and for bool/none (cheaper to hardcode than format); the ":" separator
+# the original had between tag and value is dropped too -- one fewer
+# concatenation per arg, and the tag alone already prevents collisions.
+func memo_key(args):
+    key = ""
+    for a in args:
+        t = type(a)
+        if t == "int":
+            key = key + "i" + str(a) + "\x1f"
+        elif t == "string":
+            key = key + "s" + a + "\x1f"
+        elif t == "float":
+            key = key + "f" + str(a) + "\x1f"
+        elif t == "bool":
+            if a:
+                key = key + "bT\x1f"
+            else:
+                key = key + "bF\x1f"
+        elif t == "none":
+            key = key + "n\x1f"
+        else:
+            return none
+    return key
+
+func has_cached(cache, key):
+    keys = cache.keys()
+    for k in keys:
+        if k == key:
+            return true
+    return false
+
+# ---- 내장 함수: host의 진짜 builtin으로 바로 전달 ----
+
+func builtin_names():
+    return ["print", "len", "range", "str", "int", "float", "type", "sum", "min", "max", "random", "read_file"]
+
+func make_global_env():
+    genv = {}
+    for name in builtin_names():
+        b = {}
+        b.set("kind", "builtin")
+        b.set("name", name)
+        genv.set(name, b)
+    return genv
+
+func call_builtin(name, args):
+    n = len(args)
+    if name == "print":
+        if n == 0:
+            return print()
+        elif n == 1:
+            return print(args[0])
+        elif n == 2:
+            return print(args[0], args[1])
+        elif n == 3:
+            return print(args[0], args[1], args[2])
+        return print(args[0], args[1], args[2], args[3])
+    if name == "len":
+        return len(args[0])
+    if name == "range":
+        if n == 1:
+            return range(args[0])
+        elif n == 2:
+            return range(args[0], args[1])
+        return range(args[0], args[1], args[2])
+    if name == "str":
+        return str(args[0])
+    if name == "int":
+        return int(args[0])
+    if name == "float":
+        return float(args[0])
+    if name == "type":
+        return type(args[0])
+    if name == "sum":
+        return sum(args[0])
+    if name == "min":
+        return min(args[0])
+    if name == "max":
+        return max(args[0])
+    if name == "random":
+        if n == 1:
+            return random(args[0])
+        return random(args[0], args[1])
+    if name == "read_file":
+        return read_file(args[0])
+    print("NameError: unsupported builtin", name)
+    return none
+
+func call_hostmethod(obj, name, args):
+    if name == "push":
+        return obj.push(args[0])
+    if name == "pop":
+        return obj.pop()
+    if name == "get":
+        if len(args) == 1:
+            return obj.get(args[0])
+        return obj.get(args[0], args[1])
+    if name == "set":
+        return obj.set(args[0], args[1])
+    if name == "keys":
+        return obj.keys()
+    if name == "wait":
+        return obj.wait()
+    if name == "done":
+        return obj.done()
+    print("AttributeError: unsupported method", name)
+    return none
+
+# ---- 문장 평가 ----
+# 평가 함수는 신호 dict({"signal": "return"|"break"|"continue", ...}) 또는
+# none(= 정상 진행)을 돌려준다. eval_block은 none이 아닌 첫 신호를 만나면
+# 곧장 그걸 호출자에게 전달한다 -- return이 중첩 루프/블록을 뚫고 올라가는
+# 방식도 이렇게 흉내낸다.
+
+func eval_block(stmts, env, genv, locals_set):
+    for s in stmts:
+        sig = eval_stmt(s, env, genv, locals_set)
+        if sig != none:
+            return sig
+    return none
+
+func eval_stmt(s, env, genv, locals_set):
+    kind = s.get("node")
+    if kind == "ExprStmt":
+        eval_expr(s.get("x"), env, genv, locals_set)
+        return none
+    if kind == "AssignStmt":
+        return eval_assign_stmt(s, env, genv, locals_set)
+    if kind == "FuncDecl":
+        fn = make_function(s)
+        genv.set(s.get("name"), fn)
+        return none
+    if kind == "ReturnStmt":
+        val_node = s.get("value")
+        v = none
+        if val_node != none:
+            v = eval_expr(val_node, env, genv, locals_set)
+        sig = {}
+        sig.set("signal", "return")
+        sig.set("value", v)
+        return sig
+    if kind == "IfStmt":
+        return eval_if(s, env, genv, locals_set)
+    if kind == "WhileStmt":
+        return eval_while(s, env, genv, locals_set)
+    if kind == "ForStmt":
+        return eval_for(s, env, genv, locals_set)
+    if kind == "BreakStmt":
+        sig = {}
+        sig.set("signal", "break")
+        return sig
+    if kind == "ContinueStmt":
+        sig = {}
+        sig.set("signal", "continue")
+        return sig
+    print("internal error: unhandled statement", kind)
+    return none
+
+func eval_assign_stmt(s, env, genv, locals_set):
+    target = s.get("target")
+    value = eval_expr(s.get("value"), env, genv, locals_set)
+    tkind = target.get("node")
+    if tkind == "Ident":
+        write_var(target.get("name"), value, env, genv, locals_set)
+    elif tkind == "IndexExpr":
+        container = eval_expr(target.get("x"), env, genv, locals_set)
+        idx = eval_expr(target.get("index"), env, genv, locals_set)
+        container[idx] = value
+    else:
+        print("SyntaxError: invalid assignment target", tkind)
+    return none
+
+func eval_if(s, env, genv, locals_set):
+    cond = eval_expr(s.get("cond"), env, genv, locals_set)
+    if cond:
+        return eval_block(s.get("then"), env, genv, locals_set)
+    for clause in s.get("elifs"):
+        c = eval_expr(clause.get("cond"), env, genv, locals_set)
+        if c:
+            return eval_block(clause.get("body"), env, genv, locals_set)
+    else_body = s.get("else")
+    if else_body != none:
+        return eval_block(else_body, env, genv, locals_set)
+    return none
+
+func eval_while(s, env, genv, locals_set):
+    while true:
+        cond = eval_expr(s.get("cond"), env, genv, locals_set)
+        if not cond:
+            break
+        sig = eval_block(s.get("body"), env, genv, locals_set)
+        if sig != none:
+            k = sig.get("signal")
+            if k == "break":
+                break
+            elif k == "continue":
+                continue
+            else:
+                return sig
+    return none
+
+func eval_for(s, env, genv, locals_set):
+    iter_val = eval_expr(s.get("iter"), env, genv, locals_set)
+    var_name = s.get("var")
+    for item in iter_val:
+        write_var(var_name, item, env, genv, locals_set)
+        sig = eval_block(s.get("body"), env, genv, locals_set)
+        if sig != none:
+            k = sig.get("signal")
+            if k == "break":
+                break
+            elif k == "continue":
+                continue
+            else:
+                return sig
+    return none
+
+# ---- 식 평가 ----
+
+func eval_expr(n, env, genv, locals_set):
+    kind = n.get("node")
+    if kind == "IntLit" or kind == "FloatLit" or kind == "StringLit" or kind == "BoolLit":
+        return n.get("value")
+    if kind == "NoneLit":
+        return none
+    if kind == "Ident":
+        return read_var(n.get("name"), env, genv, locals_set)
+    if kind == "ListLit":
+        return eval_list_lit(n, env, genv, locals_set)
+    if kind == "DictLit":
+        return eval_dict_lit(n, env, genv, locals_set)
+    if kind == "UnaryExpr":
+        return eval_unary(n, env, genv, locals_set)
+    if kind == "BinaryExpr":
+        return eval_binary(n, env, genv, locals_set)
+    if kind == "CallExpr":
+        return eval_call(n, env, genv, locals_set)
+    if kind == "IndexExpr":
+        container = eval_expr(n.get("x"), env, genv, locals_set)
+        idx = eval_expr(n.get("index"), env, genv, locals_set)
+        return container[idx]
+    if kind == "AttrExpr":
+        obj = eval_expr(n.get("x"), env, genv, locals_set)
+        m = {}
+        m.set("kind", "hostmethod")
+        m.set("obj", obj)
+        m.set("name", n.get("name"))
+        return m
+    print("internal error: unhandled expression", kind)
+    return none
+
+func eval_list_lit(n, env, genv, locals_set):
+    items = []
+    for e in n.get("elements"):
+        items.push(eval_expr(e, env, genv, locals_set))
+    return items
+
+func eval_dict_lit(n, env, genv, locals_set):
+    d = {}
+    keys = n.get("keys")
+    values = n.get("values")
+    i = 0
+    while i < len(keys):
+        k = eval_expr(keys[i], env, genv, locals_set)
+        v = eval_expr(values[i], env, genv, locals_set)
+        d.set(k, v)
+        i = i + 1
+    return d
+
+func eval_unary(n, env, genv, locals_set):
+    x = eval_expr(n.get("x"), env, genv, locals_set)
+    if n.get("op") == "-":
+        return -x
+    return not x
+
+func eval_binary(n, env, genv, locals_set):
+    op = n.get("op")
+    if op == "and":
+        left = eval_expr(n.get("left"), env, genv, locals_set)
+        if not left:
+            return left
+        return eval_expr(n.get("right"), env, genv, locals_set)
+    if op == "or":
+        left = eval_expr(n.get("left"), env, genv, locals_set)
+        if left:
+            return left
+        return eval_expr(n.get("right"), env, genv, locals_set)
+    left = eval_expr(n.get("left"), env, genv, locals_set)
+    right = eval_expr(n.get("right"), env, genv, locals_set)
+    if op == "+":
+        return left + right
+    if op == "-":
+        return left - right
+    if op == "*":
+        return left * right
+    if op == "/":
+        return left / right
+    if op == "%":
+        return left % right
+    if op == "==":
+        return left == right
+    if op == "!=":
+        return left != right
+    if op == "<":
+        return left < right
+    if op == ">":
+        return left > right
+    if op == "<=":
+        return left <= right
+    return left >= right
+
+func eval_call(n, env, genv, locals_set):
+    callee_val = eval_expr(n.get("callee"), env, genv, locals_set)
+    args = []
+    for a in n.get("args"):
+        args.push(eval_expr(a, env, genv, locals_set))
+    kind = callee_val.get("kind")
+    if kind == "builtin":
+        return call_builtin(callee_val.get("name"), args)
+    elif kind == "function":
+        return call_function(callee_val, args, genv)
+    elif kind == "hostmethod":
+        return call_hostmethod(callee_val.get("obj"), callee_val.get("name"), args)
+    print("TypeError: object is not callable")
+    return none
+
+# ---- 실행 진입점 ----
+
+func eval_program(prog, genv):
+    eval_block(prog.get("stmts"), genv, genv, {})
+
+func run_program(src):
+    result = parse(src)
+    if not result.get("ok"):
+        print("SyntaxError:", result.get("error"))
+        return none
+    genv = make_global_env()
+    eval_program(result.get("ast"), genv)

@@ -1,0 +1,27 @@
+# 회귀 테스트: CRLF 줄바꿈이 섞인 소스도 LF와 똑같이 토큰화/파싱되는지.
+# (eval.agor가 git 작업 중 CRLF로 바뀌면서 메타서큘러 테스트가 깨졌던
+# 문제의 재발 방지용 -- see lexer.agor의 주석.)
+
+src_lf = "x = 1\nif x < 2:\n    print(x)\n"
+src_crlf = "x = 1\r\nif x < 2:\r\n    print(x)\r\n"
+
+toks_lf = tokenize(src_lf).get("tokens")
+toks_crlf = tokenize(src_crlf).get("tokens")
+
+print("LF token count:", len(toks_lf))
+print("CRLF token count:", len(toks_crlf))
+
+match = len(toks_lf) == len(toks_crlf)
+if match:
+    i = 0
+    while i < len(toks_lf):
+        a = toks_lf[i]
+        b = toks_crlf[i]
+        if a.get("type") != b.get("type") or a.get("lit") != b.get("lit"):
+            match = false
+            print("mismatch at", i, a, "vs", b)
+        i = i + 1
+print("LF and CRLF tokenize identically:", match)
+
+parsed_crlf = parse(src_crlf)
+print("CRLF parses ok:", parsed_crlf.get("ok"))

@@ -1,0 +1,34 @@
+# 네이티브 실행(호스트 VM이 직접 컴파일+실행) vs 이 인터프리터(Agor로
+# 짠 인터프리터가 run_program으로 같은 소스를 파싱+해석)의 실행 시간 비교.
+
+func fib(k):
+    if k < 2:
+        return k
+    return fib(k - 1) + fib(k - 2)
+
+func bench_native(n):
+    clock_start()
+    result = fib(n)
+    elapsed = clock_stop()
+    print("native  fib(" + str(n) + ") =", result, " elapsed:", elapsed, "sec")
+    return elapsed
+
+func bench_interpreted(n):
+    src = "func fib(k):\n    if k < 2:\n        return k\n    return fib(k - 1) + fib(k - 2)\nresult = fib(" + str(n) + ")\n"
+    clock_start()
+    genv = make_global_env()
+    parsed = parse(src)
+    ast = parsed.get("ast")
+    eval_program(ast, genv)
+    elapsed = clock_stop()
+    print("interp  fib(" + str(n) + ") =", genv.get("result"), " elapsed:", elapsed, "sec")
+    return elapsed
+
+for n in [20, 23, 26]:
+    t_native = bench_native(n)
+    t_interp = bench_interpreted(n)
+    if t_native > 0:
+        print("  slowdown:", t_interp / t_native, "x")
+    else:
+        print("  native too fast to measure (clock resolution)")
+    print("---")

@@ -180,6 +180,79 @@ func compare(op bytecode.Op, a, b any) (bool, error) {
 	return false, fmt.Errorf("unsupported comparison between '%s' and '%s'", typeName(a), typeName(b))
 }
 
+// fusedBaseOp maps one of bytecode's LC/LL superinstructions (see their doc
+// comment in internal/bytecode/opcode.go) back to the ordinary Op the
+// unfused three-instruction sequence would have executed, so execFused can
+// reuse intArith/binaryArith/intCompare/compare unchanged.
+func fusedBaseOp(op bytecode.Op) bytecode.Op {
+	switch op {
+	case bytecode.OpAddLC, bytecode.OpAddLL:
+		return bytecode.OpAdd
+	case bytecode.OpSubLC, bytecode.OpSubLL:
+		return bytecode.OpSub
+	case bytecode.OpMulLC, bytecode.OpMulLL:
+		return bytecode.OpMul
+	case bytecode.OpLtLC, bytecode.OpLtLL:
+		return bytecode.OpLt
+	case bytecode.OpGtLC, bytecode.OpGtLL:
+		return bytecode.OpGt
+	case bytecode.OpLeLC, bytecode.OpLeLL:
+		return bytecode.OpLe
+	case bytecode.OpGeLC, bytecode.OpGeLL:
+		return bytecode.OpGe
+	}
+	return op
+}
+
+func isFusedCompare(op bytecode.Op) bool {
+	switch op {
+	case bytecode.OpLtLC, bytecode.OpGtLC, bytecode.OpLeLC, bytecode.OpGeLC,
+		bytecode.OpLtLL, bytecode.OpGtLL, bytecode.OpLeLL, bytecode.OpGeLL:
+		return true
+	}
+	return false
+}
+
+// execFused runs one LC/LL superinstruction given its already-fetched
+// operands (a local's value, plus either a constant or another local's
+// value), computing exactly what the unfused "LOAD; LOAD/CONST; <op>"
+// sequence would have and pushing the same result -- see the opcode's doc
+// comment for why this is safe to replace it with.
+func (vm *VM) execFused(instr bytecode.Instruction, a, b any) error {
+	base := fusedBaseOp(instr.Op)
+	if isFusedCompare(instr.Op) {
+		if ai, ok := a.(int64); ok {
+			if bi, ok := b.(int64); ok {
+				vm.push(intCompare(base, ai, bi))
+				return nil
+			}
+		}
+		res, err := compare(base, a, b)
+		if err != nil {
+			return vm.rtErr(instr, err.Error())
+		}
+		vm.push(res)
+		return nil
+	}
+
+	var res any
+	var err error
+	if ai, ok := a.(int64); ok {
+		if bi, ok := b.(int64); ok {
+			res, err = intArith(base, ai, bi)
+		} else {
+			res, err = binaryArith(base, a, b)
+		}
+	} else {
+		res, err = binaryArith(base, a, b)
+	}
+	if err != nil {
+		return vm.rtErr(instr, err.Error())
+	}
+	vm.push(res)
+	return nil
+}
+
 func normalizeIndex(idx int64, length int) (int, error) {
 	i := int(idx)
 	if i < 0 {

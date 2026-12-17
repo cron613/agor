@@ -46,7 +46,7 @@ const (
 
 	OpCall  // A = argument count
 	OpSpawn // A = argument count; like OpCall but runs the call concurrently and pushes a *Task instead of its result
-	OpReturn
+	OpReturn // A = number of enclosing `for` loops' iterators to discard from the stack on the way out -- see internal/compiler's loopCtx.isFor doc comment
 
 	OpMakeFunction // A = index into Constants (a *FunctionProto)
 
@@ -64,6 +64,38 @@ const (
 	OpMakeClosure // A = FunctionProto constant; pops captured local values in proto capture order
 	OpDeclareGlobal
 	OpDeclareLocal
+
+	// The LC/LL families below are superinstructions: the compiler's
+	// fuseLocalOps pass (internal/compiler/optimize.go) collapses the very
+	// common "LOAD_LOCAL; CONST; <op>" (LC) and "LOAD_LOCAL; LOAD_LOCAL;
+	// <op>" (LL) three-instruction sequences into one, cutting both the
+	// VM's per-instruction dispatch overhead and two stack push/pops per
+	// occurrence. A fits both operand indices into A via PackAB -- see its
+	// doc comment -- so the wire format (Instruction is unchanged) and the
+	// serialized .agorc format need no version bump. Each one computes
+	// *exactly* what its unfused three-instruction form would (same
+	// overflow checks, same type dispatch, same error on type mismatch) --
+	// internal/vm's execFused reuses the same intArith/binaryArith/
+	// intCompare/compare helpers the unfused opcodes use, just with
+	// operands fetched from locals/constants directly instead of the stack.
+	// They are declared after every opcode that already shipped (including
+	// OpMakeClosure/OpDeclareGlobal/OpDeclareLocal above), so adding them
+	// never renumbers a value an existing .agorc was compiled against.
+	OpAddLC
+	OpSubLC
+	OpMulLC
+	OpLtLC
+	OpGtLC
+	OpLeLC
+	OpGeLC
+
+	OpAddLL
+	OpSubLL
+	OpMulLL
+	OpLtLL
+	OpGtLL
+	OpLeLL
+	OpGeLL
 )
 
 var opNames = map[Op]string{
@@ -81,6 +113,10 @@ var opNames = map[Op]string{
 	OpCall: "CALL", OpSpawn: "SPAWN", OpReturn: "RETURN", OpMakeFunction: "MAKE_FUNCTION",
 	OpGetIter: "GET_ITER", OpForIter: "FOR_ITER", OpHalt: "HALT",
 	OpNop: "NOP", OpMakeClosure: "MAKE_CLOSURE", OpDeclareGlobal:"DECLARE_GLOBAL", OpDeclareLocal:"DECLARE_LOCAL",
+	OpAddLC: "ADD_LC", OpSubLC: "SUB_LC", OpMulLC: "MUL_LC",
+	OpLtLC: "LT_LC", OpGtLC: "GT_LC", OpLeLC: "LE_LC", OpGeLC: "GE_LC",
+	OpAddLL: "ADD_LL", OpSubLL: "SUB_LL", OpMulLL: "MUL_LL",
+	OpLtLL: "LT_LL", OpGtLL: "GT_LL", OpLeLL: "LE_LL", OpGeLL: "GE_LL",
 }
 
 func (op Op) String() string {
@@ -89,6 +125,26 @@ func (op Op) String() string {
 	}
 	return "UNKNOWN"
 }
+
+// PackAB packs two small non-negative indices (a local slot and a constant
+// pool index, or two local slots) into a single Instruction.A so the LC/LL
+// superinstructions (see their doc comment above) don't need a second
+// operand field. Each half gets 16 bits, so both lo and hi must fit in
+// uint16 (0..65535) -- callers (internal/compiler's fuseLocalOps) check
+// this and simply skip fusing when it doesn't hold, which is always safe,
+// just unoptimized.
+func PackAB(lo, hi int32) int32 {
+	return int32((uint32(lo) & 0xFFFF) | (uint32(hi)&0xFFFF)<<16)
+}
+
+// UnpackAB reverses PackAB.
+func UnpackAB(a int32) (lo, hi int32) {
+	u := uint32(a)
+	return int32(u & 0xFFFF), int32((u >> 16) & 0xFFFF)
+}
+
+// FitsAB reports whether v can round-trip through PackAB/UnpackAB.
+func FitsAB(v int32) bool { return v >= 0 && v <= 0xFFFF }
 
 // Instruction is one bytecode instruction. A is a generic operand whose
 // meaning depends on Op (see comments above). Line is the source line,
