@@ -233,6 +233,22 @@ func assignedNames(stmts []ast.Stmt) []string {
 	return order
 }
 
+// loopHeaderNames is assignedNames(st.Body) plus a for loop's own binding
+// variable, which every iteration assigns without an AssignStmt in the body.
+// The binding goes first so phi order stays deterministic; a body that also
+// assigns the same name explicitly doesn't add it twice.
+func loopHeaderNames(iterVar string, body []ast.Stmt) []string {
+	bodyNames := assignedNames(body)
+	out := make([]string, 0, len(bodyNames)+1)
+	out = append(out, iterVar)
+	for _, name := range bodyNames {
+		if name != iterVar {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func (b *builder) filterLocal(names []string) []string {
 	var out []string
 	for _, n := range names {
@@ -609,7 +625,12 @@ func (b *builder) buildFor(st *ast.ForStmt) error {
 	connect(preheader, header)
 	b.cur = header
 
-	assigned := b.filterLocal(assignedNames(st.Body))
+	// The loop's own binding (st.Var) is written on every iteration even
+	// though it never appears as an AssignStmt in st.Body, so it needs a
+	// header phi like any other name the body writes: without one, no phi
+	// carries its binding across the backedge and a read after the loop (or
+	// after normal exhaustion) still sees the pre-loop definition, or Undef.
+	assigned := b.filterLocal(loopHeaderNames(st.Var, st.Body))
 	headerDefs, phis := buildLoopHeaderPhis(b.fn, header, assigned, preheaderDefs)
 	b.defs = headerDefs
 

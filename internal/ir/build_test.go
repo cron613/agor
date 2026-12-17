@@ -21,6 +21,18 @@ func build(t *testing.T, src string) *ir.Module {
 	return mod
 }
 
+// returnedValues lists the operand of every Ret terminator in fn, so a test
+// can assert what a function actually returns.
+func returnedValues(fn *ir.Function) []ir.Value {
+	var out []ir.Value
+	for _, blk := range fn.Blocks {
+		if r, ok := blk.Term.(*ir.Ret); ok {
+			out = append(out, r.Value)
+		}
+	}
+	return out
+}
+
 func findByOp(fn *ir.Function, op ir.Op) []*ir.Instruction {
 	var out []*ir.Instruction
 	for _, blk := range fn.Blocks {
@@ -188,9 +200,76 @@ func TestForLoopStructure(t *testing.T) {
 	if n := len(findByOp(fn, ir.OpGetIter)); n != 1 {
 		t.Fatalf("want 1 OpGetIter, got %d", n)
 	}
-	// total is reassigned inside the loop, so its header Phi should exist too.
-	if n := len(findByOp(fn, ir.OpPhi)); n != 1 {
-		t.Fatalf("want 1 header Phi for `total`, got %d:\n%s", n, ir.Dump(fn))
+	// Both `i` (the loop's own binding) and `total` (reassigned in the body)
+	// need a header Phi: every iteration writes i without an AssignStmt in
+	// the body, so only a phi can carry it across the backedge.
+	if n := len(findByOp(fn, ir.OpPhi)); n != 2 {
+		t.Fatalf("want 2 header Phis (`i` and `total`), got %d:\n%s", n, ir.Dump(fn))
+	}
+}
+
+// TestForLoopBindingPhi is the P2 finding from PR #1's Codex review: the
+// for-loop binding variable must be part of the header phi set, otherwise
+// the backedge's binding never reaches the header and a read after normal
+// loop exhaustion sees the pre-loop definition -- `for i in [1, 2]: print(i)`
+// followed by `return i` used to lower to `RET undef`.
+func TestForLoopBindingPhi(t *testing.T) {
+	mod := build(t, "func f():\n    for i in [1, 2]:\n        print(i)\n    return i\n")
+	fn := mod.Functions[0]
+	phis := findByOp(fn, ir.OpPhi)
+	if len(phis) != 1 {
+		t.Fatalf("want 1 header Phi for `i`, got %d:\n%s", len(phis), ir.Dump(fn))
+	}
+	binds := findByOp(fn, ir.OpForIterValue)
+	if len(binds) != 1 {
+		t.Fatalf("want 1 OpForIterValue, got %d", len(binds))
+	}
+	phi := phis[0]
+	if phi.Args[0] != ir.Undef {
+		t.Errorf("preheader operand should be Undef (i is first bound inside the loop), got %v", phi.Args[0])
+	}
+	if phi.Args[1] != binds[0].Result {
+		t.Errorf("latch operand should be the body's FOR_ITER_VALUE binding %v, got %v", binds[0].Result, phi.Args[1])
+	}
+	// The loop-exit block's RET comes first; the trailing `RET undef` is the
+	// implicit fall-through return every function gets.
+	if got := returnedValues(fn); len(got) == 0 || got[0] != phi.Result {
+		t.Errorf("`return i` must return the header Phi %v, got %v:\n%s", phi.Result, got, ir.Dump(fn))
+	}
+
+	// Same for a name that *is* initialized before the loop: the phi has to
+	// take the pre-loop definition on the preheader edge and the binding on
+	// the backedge, so the exit no longer returns the stale initial value.
+	mod = build(t, "func g():\n    i = 99\n    for i in [1, 2]:\n        print(i)\n    return i\n")
+	fn = mod.Functions[0]
+	phis = findByOp(fn, ir.OpPhi)
+	if len(phis) != 1 {
+		t.Fatalf("want 1 header Phi for `i`, got %d:\n%s", len(phis), ir.Dump(fn))
+	}
+	binds = findByOp(fn, ir.OpForIterValue)
+	phi = phis[0]
+	stale := ir.Undef
+	for _, c := range findByOp(fn, ir.OpConst) {
+		if iv, ok := c.Imm.(int64); ok && iv == 99 {
+			stale = c.Result
+		}
+	}
+	if stale == ir.Undef {
+		t.Fatalf("expected the `i = 99` CONST:\n%s", ir.Dump(fn))
+	}
+	if phi.Args[0] != stale {
+		t.Errorf("preheader operand should be the `i = 99` value %v, got %v:\n%s", stale, phi.Args[0], ir.Dump(fn))
+	}
+	if phi.Args[0] == phi.Args[1] {
+		t.Errorf("preheader and latch operands should differ (i changes across the backedge)")
+	}
+	if phi.Args[1] != binds[0].Result {
+		t.Errorf("latch operand should be the body's FOR_ITER_VALUE binding %v, got %v", binds[0].Result, phi.Args[1])
+	}
+	// The loop-exit block's RET comes first; the trailing `RET undef` is the
+	// implicit fall-through return every function gets.
+	if got := returnedValues(fn); len(got) == 0 || got[0] != phi.Result {
+		t.Errorf("`return i` must return the header Phi %v, got %v:\n%s", phi.Result, got, ir.Dump(fn))
 	}
 }
 
