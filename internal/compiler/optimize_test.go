@@ -282,3 +282,70 @@ func TestFoldRecursesIntoFunctionBodies(t *testing.T) {
 		t.Fatal("expected to find f's FunctionProto in the constant pool")
 	}
 }
+
+// TestFuseRejectsWindowWithInteriorJumpTarget guards the short-circuit case:
+// `x and y` / `x or y` compile to a conditional jump that skips only the
+// right operand, so inside a bigger expression that jump lands *between* the
+// instructions of what would otherwise be one fuseable LOAD/LOAD/<op>
+// window. In `(x or a) + b` the `or` jump targets the `LOAD_LOCAL b`, the
+// window's third instruction; fusing anyway made a truthy `x` skip the
+// addition (`f(10, 20, 3)` returning 10 instead of 13), because compaction
+// repatched the jump past the whole fused instruction. The window must stay
+// unfused and the jump must still land on the surviving LOAD.
+func TestFuseRejectsWindowWithInteriorJumpTarget(t *testing.T) {
+	chunk := compileSrc(t, "func f(x, a, b):\n    return (x or a) + b\nprint(f(10, 20, 3))\n")
+	var fnChunk *bytecode.Chunk
+	for _, k := range chunk.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok && proto.Name == "f" {
+			fnChunk = proto.Chunk
+		}
+	}
+	if fnChunk == nil {
+		t.Fatal("expected f's FunctionProto in the constant pool")
+	}
+
+	code := fnChunk.Code
+	ops := liveOps(fnChunk)
+	for _, fused := range []bytecode.Op{bytecode.OpAddLL, bytecode.OpAddLC} {
+		if hasOp(ops, fused) {
+			t.Fatalf("expected the LOAD/LOAD/ADD window entered by the `or` jump to stay unfused, got ops: %v", ops)
+		}
+	}
+	if !hasOp(ops, bytecode.OpAdd) {
+		t.Fatalf("expected a plain ADD to survive, got ops: %v", ops)
+	}
+
+	sawShortCircuitJump := false
+	for i, instr := range code {
+		if instr.Op != bytecode.OpJumpIfTrueOrPop {
+			continue
+		}
+		sawShortCircuitJump = true
+		target := int(instr.A)
+		if target < 0 || target >= len(code) {
+			t.Fatalf("instruction %d (%v) has out-of-range jump target %d (len=%d)", i, instr.Op, target, len(code))
+		}
+		if code[target].Op != bytecode.OpLoadLocal {
+			t.Fatalf("the `or` jump must land on the LOAD of `b`, got %v at %d: %v", code[target].Op, target, code)
+		}
+	}
+	if !sawShortCircuitJump {
+		t.Fatal("expected a JUMP_IF_TRUE_OR_POP in f's chunk")
+	}
+
+	// The `or`'s right operand (`a`) must still be fusible *on its own* --
+	// this guard has to reject the one bad window, not fusion itself.
+	fused := compileSrc(t, "func g(a, b):\n    return a + b\nprint(g(3, 4))\n")
+	var gChunk *bytecode.Chunk
+	for _, k := range fused.Constants {
+		if proto, ok := k.(*bytecode.FunctionProto); ok && proto.Name == "g" {
+			gChunk = proto.Chunk
+		}
+	}
+	if gChunk == nil {
+		t.Fatal("expected g's FunctionProto in the constant pool")
+	}
+	if !hasOp(liveOps(gChunk), bytecode.OpAddLL) {
+		t.Fatalf("expected the unentered LOAD/LOAD/ADD window in g to still fuse, got ops: %v", liveOps(gChunk))
+	}
+}

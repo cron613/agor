@@ -399,3 +399,24 @@ print(f())
 `
 	expectOutput(t, src, "1\n1\n1\n")
 }
+
+// TestShortCircuitOperandOfArithmeticNotFusedAway guards the P1 finding from
+// PR #1's Codex review: `and`/`or` emit a jump that skips only their right
+// operand, so when a short-circuit is an operand of a larger expression that
+// jump lands in the middle of what the optimizer would otherwise fold or
+// fuse (see internal/compiler's interiorIsJumpTarget). Fusing it made a
+// truthy left operand skip the surrounding arithmetic entirely --
+// `f(10, 20, 3)` returned 10 instead of 13.
+func TestShortCircuitOperandOfArithmeticNotFusedAway(t *testing.T) {
+	// LOAD_LOCAL/LOAD_LOCAL/ADD window entered by the `or`/`and` jump.
+	expectOutput(t, "func f(x, a, b):\n    return (x or a) + b\nprint(f(10, 20, 3))\nprint(f(0, 20, 3))\n", "13\n23\n")
+	expectOutput(t, "func f(x, a, b):\n    return (x and a) + b\nprint(f(5, 20, 3))\nprint(f(0, 20, 3))\n", "23\n3\n")
+	// Same hazard for the folding pass: LOAD_LOCAL/CONST/CONST/ADD, where the
+	// two constants are what folding would have merged.
+	expectOutput(t, "func f(x):\n    return (x or 1) + 2\nprint(f(10))\nprint(f(0))\n", "12\n3\n")
+	expectOutput(t, "func f(x):\n    return (x and 1) + 2\nprint(f(5))\nprint(f(0))\n", "3\n2\n")
+	// A short-circuit under a comparison: the jump then targets the right
+	// operand's LOAD in the middle of a LOAD/LOAD/<cmp> window.
+	expectOutput(t, "func f(x, a, b):\n    return (x or a) > b\nprint(f(10, 20, 3))\nprint(f(0, 20, 3))\n", "true\ntrue\n")
+	expectOutput(t, "func f(x, a, b):\n    return (x or a) < b\nprint(f(10, 20, 3))\nprint(f(0, 20, 3))\n", "false\nfalse\n")
+}
